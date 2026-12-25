@@ -7,6 +7,7 @@ Fold paper on your screen. Pick a model, drag the paper along the arrow, and it 
 ## What's in it
 
 - **Ten lessons**, one new move each, from a first valley fold to the crane: valley folds, folding to a line, top layer only, crease first, turn over, flaps, outside reverse fold, the square base, petal folds, inside reverse folds. The first time a model uses a move, the step names it and says what it does.
+- **Stars, papers and a shelf.** Fold a model without "Fold it for me" for three stars. Stars unlock ten papers (kraft, sakura dots, indigo waves and more), and every finished model goes on your shelf in the paper you used. A different model and paper come up each day, with a streak for folding it.
 - **Models:** paper plane, cup, puppy, fox, fortune teller, samurai helmet, swan, crane, plus the square base and bird base as their own lessons.
 - **Fold with your finger.** Each step shows the fold line (dashes for valley, dash-dot for mountain) and an arrow. Drag the paper and the fold follows you; let go past halfway and it finishes. "Fold it for me" plays the step.
 - **Make your own.** Start a blank sheet, drag any corner or edge dot onto another dot, and it folds there. Pick valley or mountain, all layers or just the top flap, crease-only, turn over, rotate. Folds save on the device as you go. Share a link (the whole model lives in the link) or download a `.crease.json` file.

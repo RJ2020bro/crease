@@ -5,6 +5,7 @@ import { MODELS, getModel, LESSONS, MOVES, moveOf } from './models.js';
 import { store, encodeModel, decodeModel, validate } from './store.js';
 import { build } from './paper.js';
 import { unlock, soundOn, setSound, sfx } from './sound.js';
+import { PAPERS, getPaper, withPaper, daily, dayKey } from './papers.js';
 
 const $ = (id) => document.getElementById(id);
 const LEVEL = ['', 'Easy', 'Medium', 'Tricky'];
@@ -42,6 +43,8 @@ function sheetModal(html, onMount) {
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+const outColor = (m) => (m.paperSide === 'back' || m.color === '#fbf8f2' ? m.back : m.color);
+const starStr = (n) => '\u2605'.repeat(n) + '\u2606'.repeat(3 - n);
 function tint(hex, k = 0.82) {
   const n = parseInt(hex.slice(1), 16);
   const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
@@ -79,9 +82,99 @@ function makeThumbs() {
   if (made) { try { localStorage.setItem(THUMB_V, JSON.stringify(thumbs)); } catch {} }
 }
 
+// ---------- stars, daily fold and shelf ----------
+const GO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
+const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
+const LOCK = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const playable = () => MODELS.filter((m) => !m.base);
+function yesterdayKey() { const d = new Date(); d.setDate(d.getDate() - 1); return dayKey(d); }
+
+function renderExtras() {
+  $('starTotal').textContent = store.totalStars();
+  const d = daily(playable());
+  const st = store.streak();
+  const doneToday = st.last === d.key;
+  const live = st.last === d.key || st.last === yesterdayKey();
+  const el = $('daily');
+  el.classList.toggle('done', doneToday);
+  el.style.setProperty('--tint', tint(d.paper.a, 0.55));
+  el.innerHTML = `<span class="dp">${thumbs[d.model.id] ? `<img src="${thumbs[d.model.id]}" alt="">` : ''}</span>
+    <span class="dt"><small>Today\u2019s fold</small><b>${esc(d.model.name)} in ${esc(d.paper.name)}</b>
+    <span>${doneToday ? `Done for today. ${st.count}-day streak.` : live && st.count ? `Keep your ${st.count}-day streak going.` : 'Fold it today to start a streak.'}</span></span>
+    <span class="go">${doneToday ? TICK : GO}</span>`;
+  el.onclick = () => { store.setPaper(d.model.id, d.paper.id); go('#/fold/' + d.model.id); };
+  const shelf = store.shelf();
+  $('shelfSec').classList.toggle('hide', !shelf.length);
+  $('shelfCount').textContent = shelf.length ? `${shelf.length} folded` : '';
+  $('shelf').innerHTML = shelf.map((x) => `<button class="shelf-item" data-id="${esc(x.id)}"><img src="${x.img}" alt=""><b>${esc(x.name)}</b><span class="ss" aria-label="${x.stars} of 3 stars">${starStr(x.stars || 0)}</span></button>`).join('');
+  $('shelf').querySelectorAll('.shelf-item').forEach((b) => (b.onclick = () => getModel(b.dataset.id) && go('#/fold/' + b.dataset.id)));
+}
+
+function paperUnlocked(p, total = store.totalStars()) { return total >= p.stars; }
+
+function openPapers() {
+  if (!current || current.custom) { toast('Your own folds keep the paper you picked'); return; }
+  const total = store.totalStars();
+  const d = daily(playable());
+  const sel = current.paperId || 'own';
+  const sw = (p) => { const m = p.id === 'own' ? getModel(current.id) : null; const a = m ? outColor(m) : p.a; const b = m ? (outColor(m) === m.color ? m.back : m.color) : p.b; return `background:linear-gradient(135deg, ${a} 50%, ${b} 50%)`; };
+  sheetModal(`<h2>Pick your paper</h2>
+    <p>Earn stars by folding without help to unlock more. ${total} star${total === 1 ? '' : 's'} so far.${player.i > 0 ? ' Changing paper starts this model again.' : ''}</p>
+    <div class="papers">${PAPERS.map((p) => {
+      const free = p.id === d.paper.id;
+      const ok = paperUnlocked(p, total) || free;
+      return `<button class="pp ${p.id === sel ? 'on' : ''} ${ok ? '' : 'locked'}" data-p="${p.id}" ${ok ? '' : 'aria-disabled="true"'}>
+        ${free && !paperUnlocked(p, total) ? '<span class="free">Today</span>' : ''}<span class="sw" style="${sw(p)}"></span>${esc(p.name)}
+        ${ok ? '' : `<small>${LOCK} ${p.stars} ${STAR}</small>`}</button>`;
+    }).join('')}</div>`, (el, close) => {
+    el.querySelectorAll('.pp').forEach((b) => (b.onclick = () => {
+      if (b.classList.contains('locked')) { const p = getPaper(b.dataset.p); toast(`${p.stars - total} more star${p.stars - total === 1 ? '' : 's'} to unlock ${p.name}`); return; }
+      sfx.tap();
+      store.setPaper(current.id, b.dataset.p);
+      close();
+      startFold(getModel(current.id));
+    }));
+  });
+}
+$('foldPaperBtn').onclick = () => openPapers();
+
+// paper confetti, drawn on a 2D canvas for a second and a half
+function confetti(colors) {
+  const c = $('confetti');
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  c.width = innerWidth * dpr; c.height = innerHeight * dpr;
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const N = matchMedia('(pointer: coarse)').matches ? 46 : 80;
+  const ps = Array.from({ length: N }, () => ({
+    x: innerWidth * (0.2 + Math.random() * 0.6), y: innerHeight * 0.32,
+    vx: (Math.random() - 0.5) * 520, vy: -260 - Math.random() * 420,
+    s: 6 + Math.random() * 7, r: Math.random() * 6, vr: (Math.random() - 0.5) * 14, f: Math.random() * 6,
+    col: colors[Math.floor(Math.random() * colors.length)],
+  }));
+  let last = performance.now(), life = 0;
+  const step = (t) => {
+    const dt = Math.min(0.033, (t - last) / 1000); last = t; life += dt;
+    g.clearRect(0, 0, innerWidth, innerHeight);
+    for (const p of ps) {
+      p.vy += 900 * dt; p.vx *= 0.985; p.vy *= 0.985;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; p.f += dt * 9;
+      g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.scale(1, Math.cos(p.f));
+      g.globalAlpha = Math.max(0, 1 - Math.max(0, life - 1.1) / 0.5);
+      g.fillStyle = p.col; g.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.7);
+      g.restore();
+    }
+    if (life < 1.6) requestAnimationFrame(step); else g.clearRect(0, 0, innerWidth, innerHeight);
+  };
+  requestAnimationFrame(step);
+}
+
 // ---------- home ----------
 function renderHome() {
   const done = store.done();
+  const stars = store.stars();
+  renderExtras();
   $('heroArt').innerHTML = ['dart', 'fox', 'cup'].map((id, k) => thumbs[id] ? `<img src="${thumbs[id]}" alt="" style="--k:${k}">` : '').join('');
   const grid = MODELS.filter((m) => !m.base);
   $('doneCount').textContent = done.size ? `${[...done].filter((id) => grid.some((m) => m.id === id)).length} of ${grid.length} folded` : `${grid.length} to fold`;
@@ -93,17 +186,17 @@ function renderHome() {
     const state = done.has(l.id) ? 'done' : k === nextLesson ? 'now' : '';
     return `<button class="lesson ${state}" data-id="${l.id}">
       <span class="num">${state === 'done' ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : k + 1}</span>
-      <span class="lt"><b>${esc(l.title)}</b><small>${esc(l.learn)}</small><em>${esc(m.name)}</em></span>
-      <span class="lp" style="--tint:${tint(m.color === '#fbf8f2' || m.color === '#f7f2e8' ? m.back : m.color)}">${thumbs[m.id] ? `<img src="${thumbs[m.id]}" alt="" loading="lazy">` : ''}</span>
+      <span class="lt"><b>${esc(l.title)}</b><small>${esc(l.learn)}</small><em>${esc(m.name)}${stars[l.id] ? `<span class="mini-stars" aria-label="${stars[l.id]} of 3 stars">${starStr(stars[l.id])}</span>` : ''}</em></span>
+      <span class="lp" style="--tint:${tint(outColor(m))}">${thumbs[m.id] ? `<img src="${thumbs[m.id]}" alt="" loading="lazy">` : ''}</span>
     </button>`;
   }).join('');
   $('lessons').querySelectorAll('.lesson').forEach((c) => (c.onclick = () => go('#/fold/' + c.dataset.id)));
   $('grid').innerHTML = grid.map((m) => `
-    <button class="card" data-id="${m.id}" style="--tint:${tint(m.color === '#fbf8f2' ? m.back : m.color)}">
+    <button class="card" data-id="${m.id}" style="--tint:${tint(outColor(m))}">
       <div class="pic">${thumbs[m.id] ? `<img src="${thumbs[m.id]}" alt="" loading="lazy">` : ''}</div>
       ${done.has(m.id) ? '<span class="badge">Folded</span>' : ''}
       <div class="txt"><h3>${esc(m.name)}</h3>
-      <div class="meta"><span class="dots">${[1, 2, 3].map((k) => `<i class="${k <= m.level ? 'on' : ''}"></i>`).join('')}</span>${m.steps.filter((s) => !s.pose).length} folds</div></div>
+      <div class="meta"><span class="dots">${[1, 2, 3].map((k) => `<i class="${k <= m.level ? 'on' : ''}"></i>`).join('')}</span>${m.steps.filter((s) => !s.pose).length} folds${stars[m.id] ? `<span class="mini-stars" aria-label="${stars[m.id]} of 3 stars">${starStr(stars[m.id])}</span>` : ''}</div></div>
     </button>`).join('');
   $('grid').querySelectorAll('.card').forEach((c) => (c.onclick = () => go('#/fold/' + c.dataset.id)));
   const mine = store.mine();
@@ -154,6 +247,7 @@ const player = new Player(view, {
     $('doneBox').classList.remove('hide');
     const m = current;
     if (!m.custom) store.markDone(m.id);
+    celebrate(m);
     $('doneTitle').textContent = `Your ${m.name.toLowerCase()} is folded.`;
     $('doneSub').textContent = m.custom ? 'Nice work. Drag to look around it.' : m.blurb;
     const li = LESSONS.findIndex((x) => x.id === m.id);
@@ -166,7 +260,55 @@ const player = new Player(view, {
   },
 });
 
-$('autoBtn').onclick = () => { unlock(); player.play(); };
+function celebrate(m) {
+  const starsEl = $('stars'), note = $('doneNote');
+  starsEl.classList.remove('show'); starsEl.querySelectorAll('svg').forEach((x) => x.classList.remove('on'));
+  note.classList.add('hide');
+  starsEl.classList.toggle('hide', !!m.custom);
+  const colors = [m.color, m.back, '#e8a73a', '#ffffff'].filter((c, i, a) => a.indexOf(c) === i);
+  setTimeout(() => confetti(colors), 120);
+  if (m.custom) return;
+  const foldable = player.motions.filter((x) => x.kind === 'fold' || x.kind === 'turn').length;
+  const got = assists === 0 ? 3 : assists <= Math.ceil(foldable / 4) ? 2 : 1;
+  const before = store.totalStars();
+  store.setStars(m.id, got);
+  const after = store.totalStars();
+  const unlocked = PAPERS.filter((p) => p.stars > before && p.stars <= after);
+  // daily fold
+  const d = daily(playable());
+  let streakMsg = '';
+  if (m.id === d.model.id && m.paperId === d.paper.id) {
+    const was = store.streak().last === d.key;
+    const st = store.markDaily(d.key, yesterdayKey());
+    if (!was) streakMsg = st.count > 1 ? `Today\u2019s fold done. ${st.count}-day streak.` : 'Today\u2019s fold done. Streak started.';
+  }
+  requestAnimationFrame(() => starsEl.classList.add('show'));
+  starsEl.querySelectorAll('svg').forEach((x, i) => {
+    if (i < got) setTimeout(() => { x.classList.add('on'); sfx.star(i); }, 450 + i * 260);
+  });
+  const msg = unlocked.length
+    ? `<span class="sw" style="background:${unlocked[0].a}"></span>New paper: ${esc(unlocked[0].name)}. Tap the paper button to use it.`
+    : streakMsg ? esc(streakMsg)
+    : got < 3 ? 'Fold every step yourself, without \u201cFold it for me\u201d, for three stars.' : '';
+  if (msg) setTimeout(() => { note.innerHTML = msg; note.classList.remove('hide'); fitPanel(true); }, 450 + got * 260);
+  // put a picture of this one on the shelf, in the paper it was folded in
+  setTimeout(() => {
+    if (screen !== 'fold' || current !== m || player.i < player.n) return;
+    try {
+      view.controls.autoRotate = false;
+      const img = view.thumbnail(200);
+      store.addShelf({ id: m.id, name: m.name, img, paper: m.paperId || 'own', stars: store.stars()[m.id] || got });
+      view.controls.autoRotate = true;
+    } catch {}
+  }, 350);
+}
+
+$('autoBtn').onclick = () => {
+  unlock();
+  const m = player.motions[player.i];
+  if (m && (m.kind === 'fold' || m.kind === 'turn') && !player.anim && !player.drag) assists += 1;
+  player.play();
+};
 $('prevBtn').onclick = () => player.back();
 $('againBtn').onclick = () => { player.load(current); };
 $('backBtn').onclick = () => go(current?.custom && current.id !== 'shared' ? '#/' : '#/');
@@ -193,8 +335,14 @@ if (window.ResizeObserver) {
   ro.observe($('foldPanel')); ro.observe($('studioPanel'));
 }
 
+let assists = 0;
 function startFold(model) {
+  if (!model.custom) model = withPaper(model, store.paperFor(model.id));
   current = model;
+  assists = 0;
+  const pa = model.paperSide === 'back' ? model.back : model.color, pb = model.paperSide === 'back' ? model.color : model.back;
+  $('paperSw').style.setProperty('--pa', pa); $('paperSw').style.setProperty('--pb', pb);
+  $('foldPaperBtn').classList.toggle('hide', !!model.custom);
   studio.stop();
   showScreen('fold');
   $('foldTitle').textContent = model.name;

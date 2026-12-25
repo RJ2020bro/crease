@@ -247,6 +247,14 @@ export class Player {
     this.animate(from, 1, dur, () => {
       sfx.crease();
       if (navigator.vibrate) navigator.vibrate(12);
+      if (m.kind === 'fold' && !m.unfold && !m.collapse) {
+        const seg = guideSegment(m);
+        let top = 0;
+        const post = m.post;
+        if (post && !this.poseMatrix(this.i, 1)) for (const f of post.faces) top = Math.max(top, f.W.elements[14]);
+        if (seg && !this.poseMatrix(this.i, 1)) this.view.sweep(seg, top);
+      }
+      if (m.kind === 'fold' || m.kind === 'turn') sfx.note(this.i / Math.max(1, this.n - 1));
       this.i += 1;
       this.t = 0;
       this.view.guideOpacity(1);

@@ -151,10 +151,10 @@ export const MODELS = [
     name: 'Crane',
     blurb: 'The classic. Square base, petal folds, reverse folds.',
     level: 3,
-    color: '#f7f2e8', back: '#c8423a', pattern: 'plain',
+    color: '#de8a79', back: '#c8423a', pattern: 'plain', paperSide: 'back', duo: true,
     paper: { start: 'front' },
     steps: [
-      { fold: 'valley', from: [-0.5, 0.5], to: [0.5, -0.5], unfold: true, text: 'White side up. Fold corner to corner, then open it again.' },
+      { fold: 'valley', from: [-0.5, 0.5], to: [0.5, -0.5], unfold: true, text: 'Light side up. Fold corner to corner, then open it again.' },
       { fold: 'valley', from: [0.5, 0.5], to: [-0.5, -0.5], unfold: true, text: 'Fold the other two corners together and open.' },
       { turn: true, text: 'Turn it over.' },
       { fold: 'valley', from: [0, -0.5], to: [0, 0.5], unfold: true, text: 'Fold in half edge to edge, then open.' },
@@ -182,9 +182,9 @@ export const MODELS = [
 // The two bases are the first part of the crane, folded as their own lessons.
 const crane = MODELS.find((m) => m.id === 'crane');
 MODELS.push(
-  { id: 'squarebase', name: 'Square base', base: true, blurb: 'Half the models in origami start here.', level: 2, color: crane.color, back: crane.back, pattern: 'plain', paper: crane.paper,
+  { id: 'squarebase', name: 'Square base', base: true, blurb: 'Half the models in origami start here.', level: 2, color: crane.color, back: crane.back, pattern: 'plain', paperSide: 'back', duo: true, paper: crane.paper,
     steps: [...crane.steps.slice(0, 6), { rotate: 135, text: 'Turn it so the open corners point down. That is a square base.' }] },
-  { id: 'birdbase', name: 'Bird base', base: true, blurb: 'Two petal folds on a square base. Cranes and birds start here.', level: 3, color: crane.color, back: crane.back, pattern: 'plain', paper: crane.paper,
+  { id: 'birdbase', name: 'Bird base', base: true, blurb: 'Two petal folds on a square base. Cranes and birds start here.', level: 3, color: crane.color, back: crane.back, pattern: 'plain', paperSide: 'back', duo: true, paper: crane.paper,
     steps: crane.steps.slice(0, 10) },
 );
 

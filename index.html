@@ -18,7 +18,7 @@
 @font-face { font-family: 'Atkinson'; src: url(fonts/atkinson-700.woff2) format('woff2'); font-weight: 700; font-display: swap; }
 :root {
   --bg: #f4ede1; --bg2: #efe5d5; --card: #fffaf3; --ink: #2b2420; --muted: #75685d; --line: rgba(43,36,32,.12);
-  --accent: #d9553a; --accent-dk: #b8432b; --blue: #3c63b0; --ok: #4b8a5c;
+  --accent: #d9553a; --accent-dk: #b8432b; --gold: #e8a73a; --gold-dk: #a86d10; --blue: #3c63b0; --ok: #4b8a5c;
   --serif: 'Young Serif', 'Iowan Old Style', serif; --sans: 'Atkinson', -apple-system, 'Segoe UI', sans-serif;
   --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
   --r: 18px; --shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 10px 30px -12px rgba(70,45,25,.28), 0 2px 6px -2px rgba(70,45,25,.12);
@@ -198,6 +198,46 @@ footer { margin-top: 44px; color: var(--muted); font-size: 14px; display: flex; 
 #toast { position: fixed; z-index: 60; left: 50%; top: calc(var(--sat) + 14px); transform: translate(-50%, -20px); background: var(--ink); color: #fff8ef; padding: 10px 16px; border-radius: 12px; font-weight: 700; font-size: 15px; opacity: 0; transition: .25s; pointer-events: none; max-width: 90vw; text-align: center; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 .done-title { font-size: 26px; margin: 4px 0 6px; }
+.topr { display: flex; align-items: center; gap: 6px; }
+.starchip { display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 12px 0 9px; border-radius: 999px; background: var(--card); box-shadow: var(--shadow); font-weight: 700; font-size: 15px; }
+.starchip svg { width: 17px; height: 17px; fill: var(--gold); }
+.stars { display: flex; gap: 6px; margin: 2px 0 6px; }
+.stars svg { width: 30px; height: 30px; fill: #e7dccb; transform: scale(.6); opacity: 0; transition: transform .35s cubic-bezier(.3,1.6,.5,1), opacity .2s, fill .2s; }
+.stars.show svg { transform: scale(1); opacity: 1; }
+.stars svg.on { fill: var(--gold); filter: drop-shadow(0 2px 3px rgba(180,120,20,.35)); }
+.done-note { margin: -6px 0 14px; font-size: 15px; font-weight: 700; color: var(--ink); background: #f8efdc; border-radius: 12px; padding: 8px 12px; }
+.done-note .sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px; transform: rotate(45deg); }
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 40; pointer-events: none; }
+.paperbtn { position: absolute; right: 10px; top: calc(var(--sat) + 62px); }
+.paperbtn i { width: 22px; height: 22px; border-radius: 5px; transform: rotate(45deg); box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); background: linear-gradient(135deg, var(--pa, #d9553a) 50%, var(--pb, #f6f1e7) 50%); }
+.daily { width: 100%; margin-top: 26px; display: grid; grid-template-columns: 84px 1fr auto; gap: 14px; align-items: center; text-align: left; padding: 12px 16px 12px 12px; border-radius: var(--r); background: linear-gradient(120deg, #fff7ea, #fdeee2); box-shadow: var(--shadow), inset 0 0 0 1.5px rgba(217,85,58,.18); }
+.daily .dp { width: 84px; height: 72px; border-radius: 14px; overflow: hidden; background: var(--tint, #efe6d8); display: grid; place-items: center; }
+.daily .dp img { width: 100%; height: 100%; object-fit: cover; }
+.daily .dt { display: grid; gap: 2px; min-width: 0; }
+.daily .dt small { font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-dk); }
+.daily .dt b { font-family: var(--serif); font-weight: 400; font-size: 21px; line-height: 1.15; }
+.daily .dt span { color: var(--muted); font-size: 14px; }
+.daily .go { width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; }
+.daily .go svg { width: 20px; height: 20px; }
+.daily.done .go { background: var(--ok); }
+.shelf { display: flex; gap: 12px; overflow-x: auto; padding: 6px 2px 0; margin: 0 -2px; scroll-snap-type: x mandatory; scrollbar-width: none; position: relative; }
+.shelf::-webkit-scrollbar { display: none; }
+.shelf-wrap { position: relative; }
+.shelf-item { flex: none; width: 116px; scroll-snap-align: start; text-align: center; position: relative; padding-bottom: 18px; }
+.shelf-item img { width: 116px; height: 104px; object-fit: contain; filter: drop-shadow(0 6px 5px rgba(70,45,25,.28)); position: relative; z-index: 1; }
+.shelf-item::after { content: ''; position: absolute; left: -6px; right: -6px; top: 96px; height: 14px; border-radius: 3px; background: linear-gradient(#c89a6b, #a87a4d); box-shadow: 0 6px 10px -6px rgba(70,45,25,.6), inset 0 1px 0 rgba(255,255,255,.35); }
+.shelf-item b { display: block; font-size: 14px; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shelf-item .ss { display: block; font-size: 12px; color: var(--gold-dk); letter-spacing: 1px; }
+.mini-stars { color: var(--gold-dk); font-size: 13px; letter-spacing: 1px; margin-left: 2px; }
+.papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin: 12px 0 4px; }
+.pp { display: grid; justify-items: center; gap: 6px; padding: 12px 6px 10px; border-radius: 14px; background: var(--bg2); font-size: 14px; font-weight: 700; position: relative; }
+.pp .sw { width: 44px; height: 44px; border-radius: 8px; transform: rotate(45deg); box-shadow: 0 3px 8px -3px rgba(60,40,20,.4); background-size: cover; }
+.pp.on { background: var(--card); box-shadow: inset 0 0 0 2px var(--ink); }
+.pp.locked { color: var(--muted); }
+.pp.locked .sw { filter: grayscale(.7) opacity(.55); }
+.pp small { font-size: 12px; font-weight: 700; color: var(--muted); display: inline-flex; align-items: center; gap: 3px; }
+.pp small svg { width: 12px; height: 12px; fill: var(--gold); }
+.pp .free { position: absolute; top: 6px; right: 6px; font-size: 11px; background: var(--accent); color: #fff; padding: 1px 6px; border-radius: 999px; }
 .done-sub { color: var(--muted); margin: 0 0 14px; }
 .embed .bar .back, .embed #home { display: none !important; }
 </style>
@@ -219,7 +259,7 @@ footer { margin-top: 44px; color: var(--muted); font-size: 14px; display: flex; 
   <div class="wrap">
     <div class="topline">
       <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 4h24v24z" fill="#d9553a"/><path d="M4 4v24h24z" fill="#efb19f"/><path d="M4 4l24 24" stroke="#2b2420" stroke-width="1.4" stroke-dasharray="3 2.4"/></svg>crease</div>
-      <button class="iconbtn" id="soundBtn" aria-label="Sound"></button>
+      <div class="topr"><span class="starchip" id="starChip" title="Stars"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg><b id="starTotal">0</b></span><button class="iconbtn" id="soundBtn" aria-label="Sound"></button></div>
     </div>
     <section class="hero">
       <div class="hero-art" id="heroArt" aria-hidden="true"></div>
@@ -229,6 +269,11 @@ footer { margin-top: 44px; color: var(--muted); font-size: 14px; display: flex; 
         <button class="cta alt" id="startBtn">Start folding</button>
         <button class="cta ghost" id="makeBtn2">Make your own</button>
       </div>
+    </section>
+    <button class="daily" id="daily"></button>
+    <section class="sec hide" id="shelfSec">
+      <div class="sec-h"><h2>Your shelf</h2><span id="shelfCount"></span></div>
+      <div class="shelf" id="shelf"></div>
     </section>
     <section class="sec">
       <div class="sec-h"><h2>Lessons</h2><span id="lessonCount"></span></div>
@@ -255,6 +300,7 @@ footer { margin-top: 44px; color: var(--muted); font-size: 14px; display: flex; 
   <div class="bar">
     <button class="round back" id="backBtn" aria-label="All models"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="title" id="foldTitle"></div>
+    <button class="round paperbtn" id="foldPaperBtn" aria-label="Choose paper"><i id="paperSw"></i></button>
     <button class="round" id="viewBtn" aria-label="Reset view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg></button>
   </div>
   <div class="panel" id="foldPanel">
@@ -269,8 +315,10 @@ footer { margin-top: 44px; color: var(--muted); font-size: 14px; display: flex; 
       </div>
     </div>
     <div id="doneBox" class="hide">
+      <div class="stars" id="stars"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg></div>
       <h2 class="done-title" id="doneTitle"></h2>
       <p class="done-sub" id="doneSub"></p>
+      <p class="done-note hide" id="doneNote"></p>
       <div class="btnrow">
         <button class="btn" id="againBtn">Again</button>
         <button class="btn accent" id="nextBtn">Next model</button>
@@ -308,6 +356,7 @@ footer { margin-top: 44px; color: var(--muted); font-size: 14px; display: flex; 
 
 <input type="file" id="picFile" accept="image/*" class="hide">
 <input type="file" id="jsonFile" accept=".json,application/json" class="hide">
+<canvas id="confetti" aria-hidden="true"></canvas>
 <div id="toast"></div>
 <script type="module" src="dist/app.js"></script>
 </body>

@@ -118,6 +118,7 @@ export class View {
       let busy = false;
       if (this.onFrame) busy = this.onFrame(dt) || busy;
       busy = this.stepFit(dt) || busy;
+      busy = this.stepSweep(dt) || busy;
       if (this.controls.enabled) this.controls.update(); // fires change when moving
       if (this.uniforms.uHi.value > 0) { busy = true; }
       if (busy) this.needs = true;
@@ -375,6 +376,42 @@ export class View {
     this.arrow = new THREE.Group();
     this.guides.add(this.lineMesh, this.arrow);
     this.guides.visible = false;
+    // a soft light that runs along a fresh crease, like a fingernail pressing it flat
+    const c3 = document.createElement('canvas');
+    c3.width = 128; c3.height = 32;
+    const g3 = c3.getContext('2d');
+    const grd = g3.createRadialGradient(64, 16, 0, 64, 16, 64);
+    grd.addColorStop(0, 'rgba(255,250,235,0.95)'); grd.addColorStop(0.35, 'rgba(255,245,225,0.35)'); grd.addColorStop(1, 'rgba(255,245,225,0)');
+    g3.setTransform(1, 0, 0, 0.25, 0, 12); g3.fillStyle = grd; g3.fillRect(0, -48, 128, 128);
+    this.sweepMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c3), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+    this.sweepMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.sweepMat);
+    this.sweepMesh.renderOrder = 5; this.sweepMesh.visible = false;
+    this.scene.add(this.sweepMesh);
+    this.sweepT = 1;
+  }
+
+  sweep(seg, z) {
+    if (!seg) return;
+    const [p, q] = seg;
+    this.sweepSeg = { p, q, z: z + 0.004, ang: Math.atan2(q[1] - p[1], q[0] - p[0]), len: Math.hypot(q[0] - p[0], q[1] - p[1]) };
+    this.sweepT = 0;
+    this.sweepMesh.visible = true;
+    this.dirty();
+  }
+
+  stepSweep(dt) {
+    if (this.sweepT >= 1) return false;
+    this.sweepT = Math.min(1, this.sweepT + dt / 0.6);
+    const t = this.sweepT, S = this.sweepSeg;
+    const k = t * t * (3 - 2 * t);
+    const x = S.p[0] + (S.q[0] - S.p[0]) * k, y = S.p[1] + (S.q[1] - S.p[1]) * k;
+    this.sweepMesh.position.set(x, y, S.z);
+    this.sweepMesh.rotation.set(0, 0, S.ang);
+    const w = Math.max(0.12, S.len * 0.35);
+    this.sweepMesh.scale.set(w, w * 0.25, 1);
+    this.sweepMat.opacity = Math.sin(t * Math.PI) * 0.9;
+    if (t >= 1) this.sweepMesh.visible = false;
+    return true;
   }
 
   // seg: [[x,y],[x,y]] fold line; a, b: Vector3 start/end of the arrow; kind valley|mountain

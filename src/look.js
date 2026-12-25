@@ -74,7 +74,7 @@ export function paperTextures(model, size) {
     t.userData = { base, g, n };
     return t;
   };
-  return { front: make(model.color || '#d9553a', model.pattern, 7), back: make(model.back || '#f6f1e7', null, 11) };
+  return { front: make(model.color || '#d9553a', model.patternBack ? null : model.pattern, 7), back: make(model.back || '#f6f1e7', model.patternBack ? model.pattern : null, 11) };
 }
 
 // Press the creases into both sides of the paper: a soft dark valley with a light edge beside it,

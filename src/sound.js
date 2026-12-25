@@ -41,6 +41,30 @@ export const sfx = {
   swish() { burst({ dur: 0.32, freq: 1600, q: 0.6, gain: 0.16, attack: 0.08, sweep: 2.2 }); },
   crease() { burst({ dur: 0.09, freq: 3800, q: 1.4, gain: 0.32, attack: 0.004 }); burst({ dur: 0.16, freq: 900, q: 0.9, gain: 0.12, attack: 0.01 }); },
   tap() { burst({ dur: 0.05, freq: 5200, q: 2, gain: 0.08, attack: 0.003 }); },
+  // a soft wooden note that climbs a pentatonic scale as the model comes together
+  note(k) {
+    if (!on || !init()) return;
+    const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+    const hz = 392 * Math.pow(2, scale[Math.round(Math.max(0, Math.min(1, k)) * (scale.length - 1))] / 12);
+    const t = ctx.currentTime + 0.02;
+    for (const [mul, g0, d] of [[1, 0.05, 0.5], [2.01, 0.015, 0.25], [3.98, 0.006, 0.12]]) {
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = hz * mul;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(g0, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + d + 0.05);
+    }
+  },
+  star(i) {
+    if (!on || !init()) return;
+    const t = ctx.currentTime;
+    const hz = [659.25, 783.99, 1046.5][i] || 1046.5;
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.type = 'triangle'; o.frequency.value = hz;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.08, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.5);
+  },
   done() {
     if (!on || !init()) return;
     const t = ctx.currentTime;
