@@ -19,6 +19,7 @@ const petal = (s) => [[s * 0.5, s * 0.5, s * k, 0, 'V'], [s * 0.5, s * 0.5, 0, s
 
 import { MORE } from './models-more.js';
 import { TRAD1 } from './models-trad1.js';
+import { MULTI } from './models-multi.js';
 
 export const MODELS = [
   {
@@ -191,7 +192,7 @@ MODELS.push(
     steps: crane.steps.slice(0, 10) },
 );
 
-MODELS.push(...MORE, ...TRAD1);
+MODELS.push(...MORE, ...TRAD1, ...MULTI);
 
 export function getModel(id) { return MODELS.find((m) => m.id === id); }
 

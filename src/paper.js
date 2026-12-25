@@ -346,7 +346,8 @@ function placeStep(sheet, step) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const f of pre.faces) if (ids.has(f.id)) for (const q of pre.wpoly(f)) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
   const center = [(x0 + x1) / 2, (y0 + y1) / 2];
-  const d = step.to || [0, 0], ang = ((step.rot || 0) * Math.PI) / 180;
+  // to: slide by this much; at: slide so the piece's centre lands here
+  const d = step.at ? [step.at[0] - center[0], step.at[1] - center[1]] : step.to || [0, 0], ang = ((step.rot || 0) * Math.PI) / 180;
   const T = (e) => new Matrix4().makeTranslation(center[0] + d[0] * e, center[1] + d[1] * e, 0).multiply(new Matrix4().makeRotationZ(ang * e)).multiply(new Matrix4().makeTranslation(-center[0], -center[1], 0));
   const post = pre.clone();
   for (const f of post.faces) if (ids.has(f.id)) { f.M = T(1).multiply(f.M); f.W = T(1).multiply(f.W); }

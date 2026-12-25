@@ -133,7 +133,7 @@ export function clipLine(poly, p, d) {
     // inside if s * cross(e, x - a) >= 0
     const num = s * (ex * (p[1] - a[1]) - ey * (p[0] - a[0]));
     const den = s * (ex * d[1] - ey * d[0]);
-    if (Math.abs(den) < 1e-12) { if (num < 0) return null; continue; }
+    if (Math.abs(den) < 1e-12) { if (num < -1e-9) return null; continue; }
     const t = -num / den;
     if (den > 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t);
     if (t0 > t1) return null;
