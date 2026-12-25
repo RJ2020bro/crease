@@ -6,6 +6,7 @@ import { store, encodeModel, decodeModel, validate } from './store.js';
 import { build } from './paper.js';
 import { unlock, soundOn, setSound, sfx } from './sound.js';
 import { PAPERS, getPaper, withPaper, daily, dayKey } from './papers.js';
+import { woodCanvas } from './look.js';
 
 const $ = (id) => document.getElementById(id);
 const LEVEL = ['', 'Easy', 'Medium', 'Tricky'];
@@ -15,6 +16,8 @@ const embed = new URLSearchParams(location.search).has('embed');
 if (embed) document.body.classList.add('embed');
 
 const view = new View($('gl'));
+// the same wooden table behind the menus
+try { document.documentElement.style.setProperty('--wood', `url(${woodCanvas(512).toDataURL('image/jpeg', 0.82)})`); } catch {}
 let screen = null;
 let current = null; // model being folded
 
@@ -60,7 +63,7 @@ paintSound();
 addEventListener('pointerdown', unlock, { once: true });
 
 // ---------- thumbnails ----------
-const THUMB_V = 'crease-thumbs-11';
+const THUMB_V = 'crease-thumbs-12';
 let thumbs = {};
 try { thumbs = JSON.parse(localStorage.getItem(THUMB_V)) || {}; } catch {}
 function makeThumbs() {
@@ -314,15 +317,17 @@ $('againBtn').onclick = () => { player.load(current); };
 $('backBtn').onclick = () => go(current?.custom && current.id !== 'shared' ? '#/' : '#/');
 $('viewBtn').onclick = () => { view.resetView(); view.frameTo(player.frameBox(player.i)); };
 
+let panelReserve = 0; // the most room the step card has needed in this model, so the paper doesn't hop
 function fitPanel(smooth) {
   requestAnimationFrame(() => {
     const el = screen === 'studio' ? $('studioPanel') : $('foldPanel');
     const r = el.getBoundingClientRect();
     const wide = innerWidth >= 900;
-    view.setInset(wide ? { left: Math.round(r.right + 12), bottom: 0, top: 56 } : { left: 0, bottom: innerHeight - r.top + 6, top: 60 }, smooth);
+    if (!wide) panelReserve = Math.max(panelReserve, innerHeight - r.top + 6);
+    view.setInset(wide ? { left: Math.round(r.right + 12), bottom: 0, top: 56 } : { left: 0, bottom: panelReserve, top: 60 }, smooth);
   });
 }
-addEventListener('resize', () => screen && screen !== 'home' && fitPanel());
+addEventListener('resize', () => { if (screen && screen !== 'home') { panelReserve = Math.round(innerHeight * 0.4); fitPanel(); } });
 // the panel grows and shrinks with each step's text, so keep the paper clear of it
 if (window.ResizeObserver) {
   let lastB = -1;
@@ -330,7 +335,7 @@ if (window.ResizeObserver) {
     if (!screen || screen === 'home') return;
     const el = screen === 'studio' ? $('studioPanel') : $('foldPanel');
     const b = Math.round(innerHeight - el.getBoundingClientRect().top);
-    if (Math.abs(b - lastB) > 4) { lastB = b; fitPanel(true); }
+    if (b > panelReserve + 4) { lastB = b; fitPanel(true); }
   });
   ro.observe($('foldPanel')); ro.observe($('studioPanel'));
 }
@@ -340,6 +345,7 @@ function startFold(model) {
   if (!model.custom) model = withPaper(model, store.paperFor(model.id));
   current = model;
   assists = 0;
+  panelReserve = Math.round(innerHeight * 0.4);
   const pa = model.paperSide === 'back' ? model.back : model.color, pb = model.paperSide === 'back' ? model.color : model.back;
   $('paperSw').style.setProperty('--pa', pa); $('paperSw').style.setProperty('--pb', pb);
   $('foldPaperBtn').classList.toggle('hide', !!model.custom);
@@ -410,6 +416,7 @@ function newDef() {
 }
 
 function startStudio(def) {
+  panelReserve = Math.round(innerHeight * 0.3);
   player.stop();
   current = null;
   showScreen('studio');

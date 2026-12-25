@@ -1,7 +1,7 @@
 // Three.js view of the sheet: paper material, soft light, guides, camera.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { paperTextures, drawCreases } from './look.js';
+import { paperTextures, drawCreases , woodTexture, matTexture } from './look.js';
 
 const UP = new THREE.Vector3(0, 0, 1);
 const LIFT = 0.0012;
@@ -44,7 +44,17 @@ export class View {
 
     const ground = (this.ground = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.ShadowMaterial({ color: 0x5a3c22, opacity: 0.2 })));
     ground.receiveShadow = true;
+    ground.visible = false; // only for thumbnails; the desk below takes the shadows
     scene.add(ground);
+    // the craft desk: wooden table and a green cutting mat
+    this.desk = new THREE.Group();
+    const wt = woodTexture(this.phone ? 512 : 1024); wt.repeat.set(9, 9);
+    const wood = new THREE.Mesh(new THREE.PlaneGeometry(36, 36), new THREE.MeshStandardMaterial({ map: wt, roughness: 0.62, metalness: 0 }));
+    wood.position.z = -0.006; wood.receiveShadow = true;
+    const mat = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.9), new THREE.MeshStandardMaterial({ map: matTexture(this.phone ? 512 : 1024, 22), roughness: 0.8 }));
+    mat.position.z = -0.003; mat.receiveShadow = true;
+    this.desk.add(wood, mat);
+    scene.add(this.desk);
 
     this.root = new THREE.Group();
     scene.add(this.root);
@@ -524,7 +534,9 @@ export class View {
     this.fit = { target: new THREE.Vector3(), dist: 1, t: 1 };
     this.frameTo(b, { instant: true, tilt: 0.62, azimuth: -Math.PI / 2 - 0.35 });
     this.guides.visible = false;
+    this.desk.visible = false; this.ground.visible = true;
     r.render(this.scene, this.camera);
+    this.desk.visible = true; this.ground.visible = false;
     const url = this.canvas.toDataURL('image/png');
     this.fit = fitBack;
     r.setPixelRatio(prevPR);

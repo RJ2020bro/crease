@@ -26,6 +26,7 @@ export class Player {
     this.view.controls.autoRotate = false;
     this.view.clearDecals();
     this.view.resetView();
+    this.camBox = null;
     this.active = true;
     this.goto(0, true);
   }
@@ -77,7 +78,16 @@ export class Player {
     this.view.clearDecals();
     this.view.setCreases(this.states[this.i].faces);
     this.renderAt(this.i, 0);
-    this.view.frameTo(this.frameBox(this.i), { instant });
+    // keep the camera still from step to step: only reframe when the paper would leave the frame,
+    // shrink to a small part of it, or the model is finished
+    const fb = this.frameBox(this.i);
+    const cb = this.camBox;
+    const big = (b) => { const s = b.getSize(new THREE.Vector3()); return Math.max(s.x, s.y); };
+    const inside = cb && cb.clone().expandByScalar(0.02).containsBox(fb);
+    if (!cb || !inside || big(fb) < big(cb) * 0.55 || this.i >= this.n || instant) {
+      this.camBox = fb.clone();
+      this.view.frameTo(this.camBox, { instant });
+    }
     this.updateGuides();
     if (this.i >= this.n) this.finish(celebrate);
     else this.ui.onStep(this.i, this.n, this.model.steps[this.i], this.motions[this.i]);

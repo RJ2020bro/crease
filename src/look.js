@@ -99,3 +99,58 @@ export function drawCreases(tex, segs, w, h) {
   }
   tex.needsUpdate = true;
 }
+
+// The craft desk under the paper: a wooden table and a green cutting mat (same look as Fold).
+function cnv(n) { const c = document.createElement('canvas'); c.width = c.height = n; return c; }
+export function woodCanvas(n = 1024, seed = 13) {
+  const c = cnv(n), ctx = c.getContext('2d');
+  ctx.fillStyle = '#d8b88f';
+  ctx.fillRect(0, 0, n, n);
+  const r = rng(seed);
+  const planks = 6;
+  for (let p = 0; p < planks; p++) {
+    const y0 = (p * n) / planks, h = n / planks;
+    const tone = 0.9 + r() * 0.18;
+    ctx.fillStyle = `rgb(${Math.round(214 * tone)},${Math.round(178 * tone)},${Math.round(136 * tone)})`;
+    ctx.fillRect(0, y0, n, h);
+    for (let i = 0; i < 70; i++) {
+      const yy = y0 + r() * h, amp = 1 + r() * 4, ph = r() * 6, f = 0.004 + r() * 0.01;
+      ctx.strokeStyle = r() < 0.6 ? `rgba(120,80,45,${0.05 + r() * 0.1})` : `rgba(255,235,205,${0.05 + r() * 0.08})`;
+      ctx.lineWidth = 0.6 + r() * 1.6;
+      ctx.beginPath();
+      for (let x = 0; x <= n; x += 16) { const y = yy + Math.sin(x * f + ph) * amp; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(90,60,35,0.35)';
+    ctx.fillRect(0, y0, n, 2);
+  }
+  return c;
+}
+export function woodTexture(n) {
+  const t = new THREE.CanvasTexture(woodCanvas(n));
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+export function matTexture(n = 1024, cells = 20) {
+  const c = cnv(n), ctx = c.getContext('2d');
+  ctx.fillStyle = '#8dbf9f';
+  ctx.fillRect(0, 0, n, n);
+  const s = n / cells;
+  for (let i = 0; i <= cells; i++) {
+    const major = i % 5 === 0;
+    ctx.strokeStyle = major ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = major ? 2.2 : 1;
+    ctx.beginPath(); ctx.moveTo(i * s, 0); ctx.lineTo(i * s, n); ctx.moveTo(0, i * s); ctx.lineTo(n, i * s); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.2;
+  for (let k = -n; k < n * 2; k += s * 5) { ctx.beginPath(); ctx.moveTo(k, 0); ctx.lineTo(k + n, n); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.font = `600 ${Math.round(s * 0.42)}px Helvetica, Arial`;
+  for (let i = 1; i < cells; i++) { ctx.fillText(String(i), i * s + 3, s * 0.5); ctx.fillText(String(i), 3, i * s + s * 0.45); }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
