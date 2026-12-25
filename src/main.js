@@ -320,7 +320,18 @@ $('jsonFile').onchange = async (e) => {
 };
 
 // ---------- import (picture or written steps) ----------
+// Inside a Claude artifact the page can ask Claude itself, so no key is needed there.
+let askClaude = null, askImages = false;
+if (window.claude && typeof window.claude.use === 'function') {
+  window.claude.use('sample').then(async (s) => {
+    if (!s) return;
+    askClaude = s;
+    try { askImages = !!(await s.limits()).images; } catch { askImages = false; }
+  }).catch(() => {});
+}
+
 function openImport() {
+  const viaClaude = !!askClaude;
   let images = [];
   sheetModal(`
     <h2>From a picture or written steps</h2>
@@ -328,9 +339,9 @@ function openImport() {
     <label class="drop" id="iDrop"><input type="file" id="iFile" accept="image/*" multiple class="hide"><span id="iDropTxt">Tap to add pictures of the diagram</span></label>
     <label for="iText">Written steps</label>
     <textarea id="iText" placeholder="1. Fold the square in half diagonally.&#10;2. Fold the left and right corners down to the bottom point..."></textarea>
-    <label for="iKey">Anthropic API key</label>
+    ${viaClaude ? `<div class="small">Claude reads it with your Claude account. No key needed. It may ask you to allow this the first time.${askImages ? '' : ' Pictures are not available here right now, so write the steps out.'}</div>` : `<label for="iKey">Anthropic API key</label>
     <input type="password" id="iKey" autocomplete="off" placeholder="sk-ant-..." value="${esc(store.apiKey())}">
-    <div class="small">Reading needs your own key from console.anthropic.com. It stays in this browser and is sent only to Anthropic. Each import costs a few cents.</div>
+    <div class="small">Reading needs your own key from console.anthropic.com. It stays in this browser and is sent only to Anthropic. Each import costs a few cents.</div>`}
     <div class="small">Works best for flat folds (valley, mountain, turn over). Squash, petal and reverse folds come out as the closest flat fold, and Claude tells you which ones.</div>
     <div class="status hide" id="iStatus"><span class="spin"></span><span id="iStatusTxt">Reading</span></div>
     <div class="acts"><button class="btn main" id="iGo">Read and fold</button></div>
@@ -356,12 +367,13 @@ function openImport() {
     };
     let ctrl = null;
     el.querySelector('#iGo').onclick = async () => {
-      const key = el.querySelector('#iKey').value.trim();
+      const key = viaClaude ? '' : el.querySelector('#iKey').value.trim();
       const text = el.querySelector('#iText').value.trim();
       if (ctrl) { ctrl.abort(); return; }
+      if (viaClaude && !askImages && !text) return toast('Write the steps out here');
       if (!images.length && !text) return toast('Add a picture or some steps');
-      if (!key) return toast('Add your API key first');
-      store.setApiKey(key);
+      if (!viaClaude && !key) return toast('Add your API key first');
+      if (!viaClaude) store.setApiKey(key);
       const status = el.querySelector('#iStatus'), stxt = el.querySelector('#iStatusTxt'), go_ = el.querySelector('#iGo');
       status.classList.remove('hide');
       stxt.textContent = 'Reading the instructions';
@@ -369,10 +381,11 @@ function openImport() {
       ctrl = new AbortController();
       try {
         const ai = await import('./ai.js');
-        const { def, notes } = await ai.convert({
-          apiKey: key, source: { images, text }, signal: ctrl.signal,
-          onStep: (d) => { stxt.textContent = `Folded step ${d.steps.length}`; },
-        });
+        const onStep = (d) => { stxt.textContent = `Folded step ${d.steps.length}`; };
+        const source = { images: viaClaude && !askImages ? [] : images, text };
+        const { def, notes } = viaClaude
+          ? await ai.convertWithSample({ sample: askClaude, source, signal: ctrl.signal, onStep })
+          : await ai.convert({ apiKey: key, source, signal: ctrl.signal, onStep });
         store.saveMine(def);
         close();
         go('#/make/' + encodeURIComponent(def.id));

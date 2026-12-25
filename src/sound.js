@@ -1,6 +1,7 @@
 // Paper sounds made from filtered noise, so nothing has to download.
 let ctx = null, noise = null;
-let on = localStorage.getItem('crease-sound') !== 'off';
+let on = true;
+try { on = localStorage.getItem('crease-sound') !== 'off'; } catch {}
 
 function init() {
   if (ctx) return true;
@@ -17,7 +18,7 @@ function init() {
 
 export function unlock() { if (init() && ctx.state === 'suspended') ctx.resume(); }
 export function soundOn() { return on; }
-export function setSound(v) { on = v; localStorage.setItem('crease-sound', v ? 'on' : 'off'); }
+export function setSound(v) { on = v; try { localStorage.setItem('crease-sound', v ? 'on' : 'off'); } catch {} }
 
 function burst({ dur = 0.25, freq = 2400, q = 0.8, gain = 0.25, attack = 0.02, type = 'bandpass', sweep = 0 }) {
   if (!on || !init()) return;

@@ -14,8 +14,8 @@ export const store = {
     write(K.mine, list.slice(0, 60));
   },
   removeMine(id) { write(K.mine, this.mine().filter((m) => m.id !== id)); },
-  apiKey: () => localStorage.getItem(K.key) || '',
-  setApiKey(v) { if (v) localStorage.setItem(K.key, v); else localStorage.removeItem(K.key); },
+  apiKey: () => { try { return localStorage.getItem(K.key) || ''; } catch { return ''; } },
+  setApiKey(v) { try { if (v) localStorage.setItem(K.key, v); else localStorage.removeItem(K.key); } catch {} },
 };
 
 const round = (v) => (typeof v === 'number' ? Math.round(v * 1e5) / 1e5 : Array.isArray(v) ? v.map(round) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, round(x)])) : v);

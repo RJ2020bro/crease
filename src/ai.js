@@ -1,6 +1,6 @@
-// Turn a picture of a diagram, or written steps, into folds, using Claude with the person's own key.
+// Turn a picture of a diagram, or written steps, into folds with Claude.
+// Two routes: inside a Claude artifact the page asks Claude directly (no key); elsewhere the person's own API key.
 // Claude folds one step at a time and sees the paper after every fold, so every step it keeps is a real fold.
-import Anthropic from '@anthropic-ai/sdk';
 import { Sheet, applyStep } from './paper.js';
 
 const MODEL = 'claude-opus-5-6';
@@ -111,18 +111,107 @@ export async function shrinkImage(file, max = 1400) {
   } finally { URL.revokeObjectURL(url); }
 }
 
+// Runs Claude's tool calls on a real sheet. Shared by both routes.
+class Folder {
+  constructor() {
+    this.def = { id: 'ai' + Date.now(), name: 'New fold', color: '#d9553a', back: '#f6f1e7', pattern: 'plain', paper: { w: 1, h: 1, rot: 0, start: 'front' }, steps: [], custom: true };
+    this.sheet = new Sheet(this.def.paper);
+    this.state = describe(this.sheet);
+    this.notes = '';
+    this.setupDone = false;
+    this.finished = false;
+  }
+  // Returns { ok, text, image? }.
+  run(name, inp, onStep) {
+    const def = this.def;
+    inp = inp || {};
+    try {
+      if (name === 'setup') {
+        def.color = /^#[0-9a-f]{6}$/i.test(inp.colour) ? inp.colour : '#d9553a';
+        def.paper = inp.sheet === 'a4' ? { w: 0.70711, h: 1, rot: 0 } : { w: 1, h: 1, rot: inp.sheet === 'diamond' ? 45 : 0 };
+        def.paper.start = inp.colour_side_up ? 'front' : 'back';
+        def.steps = [];
+        this.sheet = new Sheet(def.paper);
+        this.setupDone = true;
+      } else if (name === 'finish') {
+        def.name = String(inp.name || def.name).slice(0, 40);
+        this.notes = String(inp.notes || '');
+        this.finished = true;
+        return { ok: true, text: 'Done.' };
+      } else {
+        if (!this.setupDone) throw new Error('call setup first');
+        const L = this.state.labels;
+        let step;
+        if (name === 'fold') step = { fold: inp.kind, from: resolve(inp.from, L), to: resolve(inp.to, L), text: String(inp.text || '') };
+        else if (name === 'fold_through') step = { fold: inp.kind, line: [resolve(inp.a, L), resolve(inp.b, L)], move: resolve(inp.move, L), text: String(inp.text || '') };
+        else if (name === 'turn_over') step = { turn: true, text: String(inp.text || 'Turn it over.') };
+        else if (name === 'rotate') {
+          if (typeof inp.degrees !== 'number' || !isFinite(inp.degrees)) throw new Error('degrees must be a number');
+          step = { rotate: inp.degrees, text: String(inp.text || '') };
+        } else throw new Error('unknown tool');
+        if (step.fold) {
+          if (step.fold !== 'valley' && step.fold !== 'mountain') throw new Error('kind must be valley or mountain');
+          if (inp.layers === 'top') step.sel = { top: 1, at: step.from || step.move };
+          if (inp.unfold === true) step.unfold = true;
+        }
+        this.sheet = applyStep(this.sheet, step).post;
+        def.steps.push(step);
+        onStep && onStep(def);
+      }
+      this.state = describe(this.sheet);
+      return { ok: true, text: `OK. ${this.state.text}`, image: this.state.image };
+    } catch (e) {
+      return { ok: false, text: `That did not work: ${e.message}. ${this.state.text}` };
+    }
+  }
+  result() {
+    if (!this.def.steps.length) throw new Error('No folds came out of that. Try a clearer picture or write the steps out.');
+    return { def: this.def, notes: this.notes };
+  }
+}
+
+const intro = (source) => `Here are the instructions to fold${source.images?.length ? ' (the picture attached)' : ''}:\n${source.text || '(see picture)'}\n\nStart with setup, then fold step by step.`;
+
+// Route 1: the artifact's own Claude (claude.use("sample")). No key; uses the viewer's Claude plan.
+// Tool results here are text only, so Claude reads the labelled point list instead of a snapshot picture.
+export async function convertWithSample({ sample, source, onStep, signal }) {
+  const f = new Folder();
+  const images = (source.images || []).map((b64) => {
+    const bin = atob(b64); const u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return new Blob([u], { type: 'image/jpeg' });
+  });
+  const tools = TOOLS.map((t) => ({
+    name: t.name, description: t.description, inputSchema: t.input_schema,
+    execute: (inp) => {
+      if (signal?.aborted) throw new Error('Stopped.');
+      const r = f.run(t.name, inp, onStep);
+      if (!r.ok) throw new Error(r.text);
+      return r.text;
+    },
+  }));
+  const prompt = `${SYSTEM}\n\nYou cannot see pictures of the paper after each fold; read the point list each tool returns instead.\n\n${intro(source)}\n${describe(f.sheet).text}`;
+  const opts = { tools, signal, modelTier: 'complex', cache: false };
+  if (images.length) opts.images = images;
+  try {
+    await sample(prompt, opts);
+  } catch (e) {
+    // Keep whatever was folded before a cut-off.
+    if (!f.def.steps.length || e?.code === 'not_granted') throw e;
+  }
+  return f.result();
+}
+
+// Route 2: the person's own API key, straight to the Anthropic API.
 // source: { images: [base64 jpeg], text }. onStep(def) after every accepted fold. Returns { def, notes }.
 export async function convert({ apiKey, source, onStep, signal }) {
+  const { default: Anthropic } = await import('@anthropic-ai/sdk');
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
-  const def = { id: 'ai' + Date.now(), name: 'New fold', color: '#d9553a', back: '#f6f1e7', pattern: 'plain', paper: { w: 1, h: 1, rot: 0, start: 'front' }, steps: [], custom: true };
-  let sheet = new Sheet(def.paper);
-  let state = describe(sheet);
+  const f = new Folder();
   const content = [];
   for (const im of source.images || []) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: im } });
-  content.push({ type: 'text', text: `Here are the instructions to fold${source.images?.length ? ' (the picture above)' : ''}:\n${source.text || '(see picture)'}\n\nStart with setup, then fold step by step.` });
+  content.push({ type: 'text', text: intro(source) });
   const messages = [{ role: 'user', content }];
-  let notes = '';
-  let setupDone = false;
 
   for (let turn = 0; turn < MAX_TURNS; turn++) {
     if (signal?.aborted) throw new Error('Stopped.');
@@ -135,65 +224,28 @@ export async function convert({ apiKey, source, onStep, signal }) {
     if (res.stop_reason === 'refusal') throw new Error('Claude would not read these instructions.');
     if (res.stop_reason !== 'tool_use') break;
     const results = [];
-    let finished = false;
     for (const block of res.content) {
       if (block.type !== 'tool_use') continue;
-      const inp = block.input || {};
-      let out;
-      try {
-        if (block.name === 'setup') {
-          const look = /^#[0-9a-f]{6}$/i.test(inp.colour) ? inp.colour : '#d9553a';
-          def.color = look;
-          def.paper = inp.sheet === 'a4' ? { w: 0.70711, h: 1, rot: 0 } : { w: 1, h: 1, rot: inp.sheet === 'diamond' ? 45 : 0 };
-          def.paper.start = inp.colour_side_up ? 'front' : 'back';
-          def.steps = [];
-          sheet = new Sheet(def.paper);
-          setupDone = true;
-        } else if (block.name === 'finish') {
-          def.name = String(inp.name || def.name).slice(0, 40);
-          notes = String(inp.notes || '');
-          finished = true;
-        } else {
-          if (!setupDone) throw new Error('call setup first');
-          let step;
-          if (block.name === 'fold') {
-            step = { fold: inp.kind, from: resolve(inp.from, state.labels), to: resolve(inp.to, state.labels), text: String(inp.text || '') };
-          } else if (block.name === 'fold_through') {
-            step = { fold: inp.kind, line: [resolve(inp.a, state.labels), resolve(inp.b, state.labels)], move: resolve(inp.move, state.labels), text: String(inp.text || '') };
-          } else if (block.name === 'turn_over') step = { turn: true, text: String(inp.text || 'Turn it over.') };
-          else if (block.name === 'rotate') {
-            if (typeof inp.degrees !== 'number' || !isFinite(inp.degrees)) throw new Error('degrees must be a number');
-            step = { rotate: inp.degrees, text: String(inp.text || '') };
-          } else throw new Error('unknown tool');
-          if (step.fold) {
-            if (step.fold !== 'valley' && step.fold !== 'mountain') throw new Error('kind must be valley or mountain');
-            if (inp.layers === 'top') step.sel = { top: 1, at: step.from || step.move };
-            if (inp.unfold === true) step.unfold = true;
-          }
-          const m = applyStep(sheet, step);
-          sheet = m.post;
-          def.steps.push(step);
-          onStep && onStep(def);
-        }
-        state = describe(sheet);
-        out = [{ type: 'text', text: finished ? 'Done.' : `OK. ${state.text}` }, ...(finished ? [] : [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: state.image } }])];
-        results.push({ type: 'tool_result', tool_use_id: block.id, content: out });
-      } catch (e) {
-        results.push({ type: 'tool_result', tool_use_id: block.id, is_error: true, content: `That did not work: ${e.message}. ${state.text}` });
-      }
+      const r = f.run(block.name, block.input, onStep);
+      const content = r.image ? [{ type: 'text', text: r.text }, { type: 'image', source: { type: 'base64', media_type: 'image/png', data: r.image } }] : r.text;
+      results.push({ type: 'tool_result', tool_use_id: block.id, content, ...(r.ok ? {} : { is_error: true }) });
     }
     messages.push({ role: 'user', content: results });
-    if (finished) break;
+    if (f.finished) break;
   }
-  if (!def.steps.length) throw new Error('No folds came out of that. Try a clearer picture or write the steps out.');
-  return { def, notes };
+  return f.result();
 }
 
 export function explainError(e) {
-  if (e instanceof Anthropic.AuthenticationError) return 'That API key did not work. Check it and try again.';
-  if (e instanceof Anthropic.PermissionDeniedError) return 'That key is not allowed to use this model.';
-  if (e instanceof Anthropic.RateLimitError) return 'Too many requests right now. Wait a minute and try again.';
-  if (e instanceof Anthropic.APIConnectionError) return 'Could not reach the API. Check your connection.';
-  if (e instanceof Anthropic.APIError) return `The API returned an error (${e.status}).`;
-  return e.message || String(e);
+  // Artifact route errors carry a code.
+  if (e?.code === 'not_granted') return 'Claude was not allowed to read this. Tap Read and fold again and allow it.';
+  if (e?.code === 'rate_limited') return 'You have hit your Claude usage limit for now. Try again later.';
+  if (e?.name === 'AbortError' || /aborted|Stopped/i.test(e?.message || '')) return 'Stopped.';
+  // API-key route errors carry a status.
+  if (e?.status === 401) return 'That API key did not work. Check it and try again.';
+  if (e?.status === 403) return 'That key is not allowed to use this model.';
+  if (e?.status === 429) return 'Too many requests right now. Wait a minute and try again.';
+  if (e?.name === 'APIConnectionError' || e?.name === 'APIConnectionTimeoutError') return 'Could not reach the API. Check your connection.';
+  if (e?.status) return `The API returned an error (${e.status}).`;
+  return e?.message || String(e);
 }
