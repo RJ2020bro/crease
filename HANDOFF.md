@@ -1,20 +1,34 @@
 # Crease handoff
 
-State on 2026-12-25: 23 playable models + 4 bases, multi-sheet models, Fold's craft-desk look
-(Gluten + Mali fonts, wood table, green cutting mat), Beethoven piano music (public domain),
-steady camera, paper that bends while it folds.
+State on 2026-12-25 (evening): 123 playable models + 4 bases (100 added today, 76 of them from 2 to 5 sheets),
+Fold's craft-desk look (Gluten + Mali fonts, wood table, green cutting mat), Beethoven piano music (public domain),
+steady camera, paper that bends like real paper while it folds.
+
+## Where the models live
+- `src/models.js`: the first 8, the bases, and the crane-based flapping bird plus the waterbomb butterfly and balloon base
+  (they reuse crane and waterbomb steps).
+- `src/models-more.js`: 15 earlier traditional models.
+- `src/models-trad1.js`: single-sheet models added Dec 25 (faces, kite-base birds in profile, planes, objects).
+  Helpers there: `kiteHalf`, `neck`, `head`, `planeTop`, `wings`.
+- `src/models-multi.js`: multi-sheet models. `multi({ pieces, join })` lays sheets side by side, moves each piece's
+  steps (written around 0,0) onto its sheet and adds `sel: { sheet: k }`. Ready pieces: `foxHead`, `bearHead`,
+  `rabbitHead`, `owlHead`, `pigHead`, `body`, `triUp`, `triDown`, `octagon`, `hull`, `dome`, `kite`, `stem`, `strip`,
+  `stick`, `band`, `halfSquare`, `smallRound`, `blintz`, `tulipHead`, `heartSteps`, `penguinSteps`, `ladybugSteps`.
+  `ring(n, k, r)` places n pieces around a centre (starfish, daisy).
 
 ## What's left
-- **Models toward 100.** 23 playable now (8 in `src/models.js`, 15 in `src/models-more.js`). Add the rest
-  in batches. Traditional models only: no modern designer-owned designs.
-- **More multi-sheet models.** Engine supports them (below). Ideas: a stem with leaves for other flowers,
-  animals with bodies (fox, bunny), a two-piece ninja star (needs a "tuck" step).
-- **Bending paper.** Done for plain folds and reverse folds (`Player.bendFor`, the `bend` option in `View.draw`).
-  It switches off for collapses, compound moves and stacks over 24 moving faces (for speed). A next step is
-  bending on turn-overs and finer bending on desktop.
-- **Known faults.** No sink or squash folds. The studio and import make plain folds only. Rigid panels leave a
-  small gap on the crane's back when the wings spread. The whale's tail is barely visible after its outside
-  reverse fold. The bunny design was dropped: ears can't go high enough with simple folds, so it became the owl.
+- **Website cards.** The 100 new models are in the game but not on the website's model grid in `index.html`: the card
+  images (`site/img/m-<id>.webp`) come from the game's own thumbnails, which need a browser to capture.
+- **Known faults.** No sink or squash folds (collapses can do some: see `collapse.js`). The studio and import make plain
+  folds only. Rigid panels leave a small gap on the crane's back when the wings spread. Folds on the flaps of a waterbomb
+  base tear the paper (selection by `top` picks the wrong layers), so the waterbomb models stop at simple moves.
+  Multi-sheet models slide pieces together; real "tuck into the pocket" steps are only described in the text.
+  Pieces folded with mountain folds only (`octagon`) show the sheet's back colour, so those pieces set `back` to the
+  colour you want to see.
+- **Bending.** `src/bend.js`: the moving paper curls on a circular arc around lines parallel to the crease, so nothing
+  stretches; the far edge stays under the finger and the paper near the crease trails. Works on plain folds, reverse
+  folds and turn-overs, up to 64 moving faces on phones and 128 on desktop (a triangle budget of 1000 or 3000 sets the
+  grid). It is off for collapses and compound moves.
 - **Live site.** ry must make the repo public, then Settings > Pages > main / (root) -> https://rj2020bro.github.io/crease/
 
 ## How to add a model
@@ -36,8 +50,8 @@ steady camera, paper that bends while it folds.
      use c = ±0.76 for two diamonds.
    - `face: { eyes: [[x, y], ...], nose: [x, y] }` adds eyes and a nose, in final table coordinates.
 3. A point closer to `from` than to `to` moves with the fold. That is the usual reason a later step finds nothing.
-4. Check it: `node tools/check.mjs <id> --out /tmp/chk.html`, then open or screenshot the HTML (a top view of every
-   state). It also reports torn edges.
+4. Check it: `node test/models.mjs <id>` (builds, no torn paper, every step moves something, face count under 140),
+   and `node tools/check.mjs <id> --out /tmp/chk.html` for a top view of every state.
 5. Bump `THUMB_V` in `src/main.js` (currently `crease-thumbs-13`) when existing models change, so cached
    thumbnails redraw.
 6. To list it on the website, add a card to the model grid in `index.html`. Images are in `site/img/m-<id>.webp`,
@@ -45,10 +59,12 @@ steady camera, paper that bends while it folds.
 
 ## Build and test
 - `npm run build` bundles `src/` into `dist/` with esbuild. Top-level await is not allowed (target safari15).
-- `python3 -m http.server 8123` in the repo, then `npm test`. Playwright plays every model to the end plus one
-  studio drag, about 12 minutes. Hooks are on `window.__crease`.
+- `npm run test:models` checks every model in Node, no browser, in a few seconds.
+- `python3 -m http.server 8123` in the repo, then `npm run test:browser`. Playwright plays every model to the end plus
+  one studio drag, about 12 minutes (longer now with 127 models). Hooks are on `window.__crease`. `npm test` runs both.
+  The Dec 25 session had no browser, so the browser test and the phone timing were not run on the new models.
 - To keep it fast on phones, keep draw+render under about 6 ms a frame at 4x CPU throttle on an iPhone 13 profile
-  (crane steps 7, 15 and 18).
+  (crane steps 7, 15 and 18). The crane is still the heaviest model (100 faces); the new ones peak at 64.
 
 ## Phone copy (the Claude artifact)
 - Artifact: https://claude.ai/artifact/R6nrTo7U2rDbZt5tNT6GKY (slug c32a4df2-39ed-4cd2-8460-e19ee9c55997).
