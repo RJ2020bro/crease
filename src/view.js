@@ -198,7 +198,15 @@ export class View {
     const P = opts.pose || null;
     const hi = opts.hi;
     let tris = 0, segs = 0;
-    for (const f of faces) { tris += f.poly.length - 2 + 2 * f.poly.length; segs += f.poly.length; }
+    const B = opts.bend;
+    // subdivision of bending faces: finer when few faces bend, coarser for thick stacks (keeps phones fast)
+    let fanTris = 0;
+    if (B) for (const f of faces) if (B.amt.has(f.id)) fanTris += f.poly.length - 2;
+    const BN = B ? Math.max(2, Math.min(7, Math.floor(Math.sqrt(900 / Math.max(1, fanTris))))) : 1;
+    for (const f of faces) {
+      if (B && B.amt.has(f.id)) { tris += (f.poly.length - 2) * BN * BN + 2 * f.poly.length * BN; segs += f.poly.length * BN; }
+      else { tris += f.poly.length - 2 + 2 * f.poly.length; segs += f.poly.length; }
+    }
     if (tris * 3 > this.cap) {
       this.cap = Math.ceil(tris * 3 * 1.5) + 64;
       this.pos = new Float32Array(this.cap * 3);
@@ -225,13 +233,73 @@ export class View {
       nm.setFromMatrix4(m);
       n.set(0, 0, 1).applyMatrix3(nm).normalize();
       const wp = f.poly.map((p) => { v.set(p[0], p[1], 0).applyMatrix4(m); if (v.z < minZ) minZ = v.z; return [v.x, v.y, v.z]; });
-      all.push({ f, wp, n: n.clone() });
+      const bend = B && B.amt.has(f.id) ? { W: mats.get(f.id), a: B.amt.get(f.id) } : null;
+      all.push({ f, wp, n: n.clone(), bend });
     }
     const lift = LIFT - (isFinite(minZ) ? minZ : 0);
     this.lift = lift;
     let i3 = 0, i2 = 0, i1 = 0, l3 = 0;
-    for (const { f, wp, n: nn } of all) {
+    // a flap in mid-fold bends: points far from the crease trail behind, like real paper does
+    const bendPt = (W, a, x, y) => {
+      v.set(x, y, 0).applyMatrix4(W);
+      const px = v.x - B.p[0], py = v.y - B.p[1], pz = v.z - B.z;
+      const dx = B.d[0], dy = B.d[1];
+      const along = px * dx + py * dy;
+      const rx = px - along * dx, ry = py - along * dy, rz = pz; // offset from the axis
+      const dist = Math.hypot(rx, ry, rz);
+      const k = Math.min(1, dist / B.dmax);
+      const ang = a * k * k;
+      const c = Math.cos(ang), sn = Math.sin(ang);
+      // rotate (rx,ry,rz) about axis (dx,dy,0): v' = v c + (k x v) s  (v is perpendicular to k)
+      const cx = dy * rz, cy = -dx * rz, cz = dx * ry - dy * rx;
+      const ox = B.p[0] + along * dx + rx * c + cx * sn, oy = B.p[1] + along * dy + ry * c + cy * sn, oz = B.z + rz * c + cz * sn;
+      v.set(ox, oy, oz);
+      if (P) v.applyMatrix4(P);
+      return [v.x, v.y, v.z];
+    };
+    for (const { f, wp, n: nn, bend } of all) {
       const isHi = hi && hi.has(f.id) ? 1 : 0;
+      if (bend) {
+        const pp = f.poly, sgn = Math.sign(polyArea(pp)) || 1;
+        const tri = (A, Bq, C) => {
+          const q = [A, Bq, C].map((x) => bendPt(bend.W, bend.a, x[0], x[1]));
+          const ux = q[1][0] - q[0][0], uy = q[1][1] - q[0][1], uz = q[1][2] - q[0][2];
+          const wx = q[2][0] - q[0][0], wy = q[2][1] - q[0][1], wz = q[2][2] - q[0][2];
+          let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+          const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+          // keep the same facing as the flat face (front/back texture choice depends on winding)
+          if (nx * nn.x + ny * nn.y + nz * nn.z < 0) { nx = -nx; ny = -ny; nz = -nz; }
+          for (let k = 0; k < 3; k++) {
+            const src = [A, Bq, C][k];
+            this.pos[i3] = q[k][0]; this.pos[i3 + 1] = q[k][1]; this.pos[i3 + 2] = q[k][2] + lift;
+            this.nor[i3] = nx; this.nor[i3 + 1] = ny; this.nor[i3 + 2] = nz;
+            this.uv[i2] = (src[0] + w / 2) / w; this.uv[i2 + 1] = (src[1] + h / 2) / h;
+            this.hiA[i1] = isHi;
+            i3 += 3; i2 += 2; i1 += 1;
+          }
+        };
+        const L = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        for (let k = 1; k < pp.length - 1; k++) {
+          const A = pp[0], Bq = pp[k], C = pp[k + 1];
+          // split the fan triangle into BN x BN small ones
+          const at = (i, j) => { const u = i / BN, vv = j / BN; return [A[0] + (Bq[0] - A[0]) * u + (C[0] - A[0]) * vv, A[1] + (Bq[1] - A[1]) * u + (C[1] - A[1]) * vv]; };
+          for (let i = 0; i < BN; i++) for (let j = 0; j < BN - i; j++) {
+            tri(at(i, j), at(i + 1, j), at(i, j + 1));
+            if (i + j < BN - 1) tri(at(i + 1, j), at(i + 1, j + 1), at(i, j + 1));
+          }
+        }
+        void sgn;
+        for (let k = 0; k < pp.length; k++) {
+          const a = pp[k], b = pp[(k + 1) % pp.length];
+          for (let j = 0; j < BN; j++) {
+            const qa = bendPt(bend.W, bend.a, ...L(a, b, j / BN)), qb = bendPt(bend.W, bend.a, ...L(a, b, (j + 1) / BN));
+            const o = 0.0003;
+            this.lpos[l3++] = qa[0] + nn.x * o; this.lpos[l3++] = qa[1] + nn.y * o; this.lpos[l3++] = qa[2] + lift + nn.z * o;
+            this.lpos[l3++] = qb[0] + nn.x * o; this.lpos[l3++] = qb[1] + nn.y * o; this.lpos[l3++] = qb[2] + lift + nn.z * o;
+          }
+        }
+        continue;
+      }
       const put = (k) => {
         const q = wp[k], p = f.poly[k];
         this.pos[i3] = q[0]; this.pos[i3 + 1] = q[1]; this.pos[i3 + 2] = q[2] + lift;

@@ -61,7 +61,25 @@ export class Player {
     const m = this.motions[i];
     const mats = poseAt(m, t);
     const hi = t === 0 && !this.drag ? this.hiSet(m) : null;
-    this.view.draw(facesAt(m, t), mats, { pose: this.poseMatrix(i, t), hi });
+    this.view.draw(facesAt(m, t), mats, { pose: this.poseMatrix(i, t), hi, bend: this.bendFor(m, t) });
+  }
+
+  // How much a flap bends in mid-fold: the far edge trails the crease, most at half way.
+  bendFor(m, t) {
+    if (m.kind !== 'fold' || m.subs || m.collapse || !m.axisP || this.view.noBend || m.moving.size > 24) return null;
+    const tt = m.unfold ? (t < 0.5 ? t * 2 : (1 - t) * 2) : t;
+    const s = Math.sin(Math.PI * Math.max(0, Math.min(1, tt)));
+    if (s < 0.02) return null;
+    const d = m.axisD, dl = Math.hypot(d[0], d[1]) || 1, dx = d[0] / dl, dy = d[1] / dl;
+    if (m._dmax == null) {
+      let dm = 0;
+      for (const f of m.pre.faces) if (m.moving.has(f.id)) for (const q of m.pre.wpoly(f)) dm = Math.max(dm, Math.abs((q[0] - m.axisP[0]) * dy - (q[1] - m.axisP[1]) * dx));
+      m._dmax = Math.max(dm, 0.05);
+    }
+    const lag = 0.5 * s * Math.min(1, m._dmax / 0.35);
+    const amt = new Map();
+    for (const id of m.moving) { const a = m.angleOf?.get(id) ?? m.angle; amt.set(id, -Math.sign(a) * lag); }
+    return { p: m.axisP, d: [dx, dy], z: m.full ? 0 : m.axisZ || 0, dmax: m._dmax, amt };
   }
 
   hiSet(m) {
