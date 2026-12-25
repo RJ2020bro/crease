@@ -1,0 +1,19 @@
+{
+  "name": "crease",
+  "version": "1.0.0",
+  "description": "Fold paper on your screen.",
+  "main": "index.js",
+  "scripts": {
+    "test": "node test/play.mjs",
+    "build": "esbuild src/main.js --bundle --minify --splitting --format=esm --target=es2020,safari15 --outdir=dist --entry-names=app --chunk-names=[name]-[hash]"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "esbuild": "^0.25.12",
+    "three": "^0.188.0"
+  },
+  "type": "module"
+}

@@ -1,0 +1,436 @@
+import { View } from './view.js';
+import { Player } from './player.js';
+import { Studio } from './studio.js';
+import { MODELS, getModel } from './models.js';
+import { store, encodeModel, decodeModel, validate } from './store.js';
+import { build } from './paper.js';
+import { unlock, soundOn, setSound, sfx } from './sound.js';
+
+const $ = (id) => document.getElementById(id);
+const LEVEL = ['', 'Easy', 'Medium', 'Tricky'];
+const SWATCHES = ['#d9553a', '#e0773a', '#e8b443', '#7fa36d', '#2f8f83', '#3f6fb5', '#6b5aa8', '#c4587d', '#454b57', '#f2ede4'];
+const PATTERNS = ['plain', 'stripes', 'dots', 'checks', 'waves'];
+const embed = new URLSearchParams(location.search).has('embed');
+if (embed) document.body.classList.add('embed');
+
+const view = new View($('gl'));
+let screen = null;
+let current = null; // model being folded
+
+// ---------- small ui helpers ----------
+let toastT;
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+function sheetModal(html, onMount) {
+  const scrim = document.createElement('div');
+  scrim.className = 'scrim';
+  scrim.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+  document.body.appendChild(scrim);
+  requestAnimationFrame(() => scrim.classList.add('show'));
+  const close = () => { scrim.classList.remove('show'); setTimeout(() => scrim.remove(), 220); };
+  scrim.addEventListener('pointerdown', (e) => { if (e.target === scrim) close(); });
+  onMount && onMount(scrim.querySelector('.sheet'), close);
+  return close;
+}
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function tint(hex, k = 0.82) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const m = (c) => Math.round(c + (246 - c) * k);
+  return `rgb(${m(r)},${m(g)},${m(b)})`;
+}
+
+const SOUND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+const SOUND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+function paintSound() { $('soundBtn').innerHTML = soundOn() ? SOUND_ON : SOUND_OFF; }
+$('soundBtn').onclick = () => { setSound(!soundOn()); paintSound(); if (soundOn()) { unlock(); sfx.crease(); } };
+paintSound();
+addEventListener('pointerdown', unlock, { once: true });
+
+// ---------- thumbnails ----------
+const THUMB_V = 'crease-thumbs-9';
+let thumbs = {};
+try { thumbs = JSON.parse(localStorage.getItem(THUMB_V)) || {}; } catch {}
+function makeThumbs() {
+  let made = false;
+  for (const m of MODELS) {
+    if (thumbs[m.id]) continue;
+    const { states, motions } = build(m);
+    const s = states[states.length - 1];
+    view.setSheetSize(m.paper?.w ?? 1, m.paper?.h ?? 1);
+    view.setPaper(m);
+    const player = { motions, n: motions.length };
+    const P = Player.prototype.poseMatrix.call(player, motions.length, 1);
+    view.draw(s.faces, new Map(s.faces.map((f) => [f.id, f.W])), { pose: P });
+    if (m.face) view.addFace(m.face), view.decals.children.forEach((d) => d.scale.setScalar(1));
+    thumbs[m.id] = view.thumbnail(360);
+    view.clearDecals();
+    made = true;
+  }
+  if (made) { try { localStorage.setItem(THUMB_V, JSON.stringify(thumbs)); } catch {} }
+}
+
+// ---------- home ----------
+function renderHome() {
+  const done = store.done();
+  $('heroArt').innerHTML = ['dart', 'fox', 'cup'].map((id, k) => thumbs[id] ? `<img src="${thumbs[id]}" alt="" style="--k:${k}">` : '').join('');
+  $('doneCount').textContent = done.size ? `${[...done].filter((id) => getModel(id)).length} of ${MODELS.length} folded` : `${MODELS.length} to fold`;
+  $('grid').innerHTML = MODELS.map((m) => `
+    <button class="card" data-id="${m.id}" style="--tint:${tint(m.color === '#fbf8f2' ? m.back : m.color)}">
+      <div class="pic">${thumbs[m.id] ? `<img src="${thumbs[m.id]}" alt="" loading="lazy">` : ''}</div>
+      ${done.has(m.id) ? '<span class="badge">Folded</span>' : ''}
+      <div class="txt"><h3>${esc(m.name)}</h3>
+      <div class="meta"><span class="dots">${[1, 2, 3].map((k) => `<i class="${k <= m.level ? 'on' : ''}"></i>`).join('')}</span>${m.steps.filter((s) => !s.pose).length} folds</div></div>
+    </button>`).join('');
+  $('grid').querySelectorAll('.card').forEach((c) => (c.onclick = () => go('#/fold/' + c.dataset.id)));
+  const mine = store.mine();
+  $('mine').innerHTML = mine.map((m) => `
+    <div class="mine-row" data-id="${esc(m.id)}"><span class="sw" style="background:${m.color}"></span><b>${esc(m.name)}</b>
+    <button data-a="play">Fold</button><button data-a="edit">Edit</button><button data-a="del" aria-label="Delete">&times;</button></div>`).join('');
+  $('mine').querySelectorAll('.mine-row').forEach((row) => {
+    const id = row.dataset.id;
+    row.querySelectorAll('button').forEach((b) => (b.onclick = () => {
+      if (b.dataset.a === 'play') go('#/mine/' + encodeURIComponent(id));
+      else if (b.dataset.a === 'edit') go('#/make/' + encodeURIComponent(id));
+      else { store.removeMine(id); renderHome(); toast('Deleted'); }
+    }));
+  });
+}
+
+$('startBtn').onclick = () => {
+  const done = store.done();
+  const next = MODELS.find((m) => !done.has(m.id)) || MODELS[0];
+  go('#/fold/' + next.id);
+};
+$('makeBtn').onclick = $('makeBtn2').onclick = () => go('#/make');
+$('importBtn').onclick = () => openImport();
+
+// ---------- fold screen ----------
+const player = new Player(view, {
+  onStep(i, n, step, m) {
+    $('stepBox').classList.remove('hide');
+    $('doneBox').classList.add('hide');
+    $('stepNum').textContent = `Step ${i + 1} of ${n}`;
+    $('prog').innerHTML = Array.from({ length: n }, (_, k) => `<i class="${k < i ? 'on' : ''}"></i>`).join('');
+    $('say').textContent = step.text || (m.kind === 'turn' ? 'Turn it over.' : 'Fold along the dashed line.');
+    const drag = m.kind === 'fold' || m.kind === 'turn';
+    $('hint').classList.toggle('hide', !drag || i > 2);
+    $('hintText').textContent = m.kind === 'turn' ? 'Swipe sideways to turn the paper over.' : step.fold === 'mountain' ? 'Drag along the arrow. This one folds behind.' : 'Drag the paper along the arrow.';
+    $('autoBtn').textContent = drag ? 'Fold it for me' : 'Next';
+    $('prevBtn').disabled = i === 0;
+    fitPanel();
+  },
+  onDone() {
+    $('stepBox').classList.add('hide');
+    $('doneBox').classList.remove('hide');
+    const m = current;
+    if (!m.custom) store.markDone(m.id);
+    $('doneTitle').textContent = `Your ${m.name.toLowerCase()} is folded.`;
+    $('doneSub').textContent = m.custom ? 'Nice work. Drag to look around it.' : m.blurb;
+    const idx = MODELS.findIndex((x) => x.id === m.id);
+    const next = idx >= 0 ? MODELS[(idx + 1) % MODELS.length] : null;
+    $('nextBtn').textContent = next && !m.custom ? `Next: ${next.name}` : 'All models';
+    $('nextBtn').onclick = () => (next && !m.custom ? go('#/fold/' + next.id) : go('#/'));
+    fitPanel();
+  },
+});
+
+$('autoBtn').onclick = () => { unlock(); player.play(); };
+$('prevBtn').onclick = () => player.back();
+$('againBtn').onclick = () => { player.load(current); };
+$('backBtn').onclick = () => go(current?.custom && current.id !== 'shared' ? '#/' : '#/');
+$('viewBtn').onclick = () => { view.resetView(); view.frameTo(player.frameBox(player.i)); };
+
+function fitPanel() {
+  requestAnimationFrame(() => {
+    const el = screen === 'studio' ? $('studioPanel') : $('foldPanel');
+    const r = el.getBoundingClientRect();
+    const wide = innerWidth >= 900;
+    view.setInset(wide ? { left: 0, bottom: 0, top: 56 } : { left: 0, bottom: innerHeight - r.top + 6, top: 60 });
+  });
+}
+addEventListener('resize', () => screen && screen !== 'home' && fitPanel());
+
+function startFold(model) {
+  current = model;
+  studio.stop();
+  showScreen('fold');
+  $('foldTitle').textContent = model.name;
+  player.load(model);
+  fitPanel();
+  setTimeout(() => player.goto(player.i, true), 30);
+}
+
+// ---------- studio ----------
+const studio = new Studio(view, {
+  onChange(def, step) {
+    const n = def.steps.length;
+    $('sCount').textContent = n ? `${n} fold${n === 1 ? '' : 's'}` : 'No folds yet';
+    $('sHint').textContent = !studio.sheet?.flatNow ? '' : n ? 'Keep going, or tap Try it' : 'Drag a dot onto another dot';
+    $('sTitle').textContent = def.name || 'New fold';
+    const txt = $('stepText');
+    if (step) { txt.classList.remove('hide'); txt.value = step.text || ''; }
+    else if (!n) txt.classList.add('hide');
+    else txt.value = def.steps[n - 1].text || '';
+    $('undoBtn').disabled = !n;
+    $('playBtn').disabled = !n;
+    autosave(def);
+    fitPanel();
+  },
+});
+let saveT;
+function autosave(def) {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { if (def.steps.length) { store.saveMine(def); } }, 400);
+}
+$('stepText').addEventListener('input', (e) => {
+  const d = studio.def;
+  if (d && d.steps.length) { d.steps[d.steps.length - 1].text = e.target.value; autosave(d); }
+});
+$('kindSeg').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  studio.opts.fold = b.dataset.k;
+  $('kindSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+};
+$('layerSeg').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  studio.opts.layers = b.dataset.l;
+  $('layerSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+};
+$('creaseBtn').onclick = () => { studio.opts.unfold = !studio.opts.unfold; $('creaseBtn').classList.toggle('on', studio.opts.unfold); };
+$('turnBtn').onclick = () => studio.turn();
+$('rotBtn').onclick = () => studio.rotate();
+$('undoBtn').onclick = () => studio.undo();
+$('playBtn').onclick = () => { store.saveMine(studio.def); go('#/mine/' + encodeURIComponent(studio.def.id)); };
+$('sBackBtn').onclick = () => { if (studio.def?.steps.length) store.saveMine(studio.def); go('#/'); };
+$('paperBtn').onclick = () => openPaper();
+$('picBtn').onclick = () => $('picFile').click();
+$('picFile').onchange = (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  $('refImg').src = URL.createObjectURL(f);
+  $('ref').classList.remove('hide');
+  e.target.value = '';
+};
+$('ref').onclick = (e) => { if (e.target.id !== 'refClose') $('ref').classList.toggle('big'); };
+$('refClose').onclick = () => $('ref').classList.add('hide');
+$('sSaveBtn').onclick = () => openSave();
+
+function newDef() {
+  return { id: 'm' + Date.now().toString(36), name: 'My fold', color: '#d9553a', back: '#f6f1e7', pattern: 'plain', paper: { w: 1, h: 1, rot: 0, start: 'front' }, steps: [], custom: true };
+}
+
+function startStudio(def) {
+  player.stop();
+  current = null;
+  showScreen('studio');
+  fitPanel();
+  studio.load(def);
+  setTimeout(() => { fitPanel(); setTimeout(() => studio.view.frameTo(studio.box(), { tilt: 0.12, azimuth: -Math.PI / 2 }), 40); }, 30);
+}
+
+function openPaper() {
+  const d = studio.def;
+  const shape = d.paper.h !== d.paper.w ? 'tall' : d.paper.rot ? 'diamond' : 'square';
+  sheetModal(`
+    <h2>Paper</h2>
+    <p>Changing the shape starts the sheet over.</p>
+    <label>Shape</label>
+    <div class="seg" id="pShape"><button data-s="square">Square</button><button data-s="diamond">Diamond</button><button data-s="tall">Letter</button></div>
+    <label>Colour</label>
+    <div class="swatches" id="pCol">${SWATCHES.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>
+    <label>Print</label>
+    <div class="seg" id="pPat">${PATTERNS.map((p) => `<button data-p="${p}">${p[0].toUpperCase() + p.slice(1)}</button>`).join('')}</div>
+    <label>Start with</label>
+    <div class="seg" id="pSide"><button data-v="front">Colour up</button><button data-v="back">White up</button></div>
+    <div class="acts"><button class="btn main" id="pDone">Done</button></div>`, (el, close) => {
+    const mark = (sel, attr, val) => el.querySelectorAll(`#${sel} button`).forEach((b) => b.classList.toggle('on', b.dataset[attr] === val));
+    mark('pShape', 's', shape); mark('pCol', 'c', d.color); mark('pPat', 'p', d.pattern); mark('pSide', 'v', d.paper.start);
+    el.querySelector('#pShape').onclick = (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      const s = b.dataset.s;
+      studio.setPaper({ paper: s === 'tall' ? { w: 0.70711, h: 1, rot: 0 } : { w: 1, h: 1, rot: s === 'diamond' ? 45 : 0 } });
+      mark('pShape', 's', s);
+    };
+    el.querySelector('#pCol').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; studio.setPaper({ look: { color: b.dataset.c } }); mark('pCol', 'c', b.dataset.c); };
+    el.querySelector('#pPat').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; studio.setPaper({ look: { pattern: b.dataset.p } }); mark('pPat', 'p', b.dataset.p); };
+    el.querySelector('#pSide').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; studio.setPaper({ paper: { start: b.dataset.v } }); mark('pSide', 'v', b.dataset.v); };
+    el.querySelector('#pDone').onclick = close;
+  });
+}
+
+function shareUrl(def) {
+  return `${location.origin}${location.pathname}#/m/${encodeModel(def)}`;
+}
+
+function openSave() {
+  const d = studio.def;
+  sheetModal(`
+    <h2>Save and share</h2>
+    <p>Your folds save on this device as you go. Anyone with the link can fold along.</p>
+    <label for="sName">Name</label>
+    <input type="text" id="sName" maxlength="40" value="${esc(d.name)}">
+    <div class="acts">
+      <button class="btn main" id="sLink">Copy link</button>
+      <button class="btn" id="sFile">Download file</button>
+    </div>
+    <div class="acts"><button class="btn" id="sOpen">Open a file</button><button class="btn" id="sClear">Start over</button></div>`, (el, close) => {
+    const nm = el.querySelector('#sName');
+    nm.oninput = () => { d.name = nm.value || 'My fold'; $('sTitle').textContent = d.name; store.saveMine(d); };
+    el.querySelector('#sLink').onclick = async () => {
+      if (!d.steps.length) return toast('Fold something first');
+      const url = shareUrl(d);
+      try {
+        if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: d.name, url });
+        else { await navigator.clipboard.writeText(url); toast('Link copied'); }
+      } catch { prompt('Copy this link', url); }
+    };
+    el.querySelector('#sFile').onclick = () => {
+      const { custom, ...clean } = d;
+      const blob = new Blob([JSON.stringify(clean, null, 1)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (d.name || 'fold').replace(/[^\w-]+/g, '-').toLowerCase() + '.crease.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    };
+    el.querySelector('#sOpen').onclick = () => { close(); $('jsonFile').click(); };
+    el.querySelector('#sClear').onclick = () => { studio.clear(); close(); };
+  });
+}
+
+$('jsonFile').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  e.target.value = '';
+  try {
+    const def = validate(JSON.parse(await f.text()));
+    def.id = 'm' + Date.now().toString(36);
+    build(def);
+    store.saveMine(def);
+    go('#/make/' + encodeURIComponent(def.id));
+    toast(`Opened ${def.name}`);
+  } catch (err) { toast('That file is not a Crease fold'); }
+};
+
+// ---------- import (picture or written steps) ----------
+function openImport() {
+  let images = [];
+  sheetModal(`
+    <h2>From a picture or written steps</h2>
+    <p>Add a photo of a diagram, paste the steps, or both. Claude reads them and folds a sheet one step at a time, so every step you get really folds. You can edit any step afterwards.</p>
+    <label class="drop" id="iDrop"><input type="file" id="iFile" accept="image/*" multiple class="hide"><span id="iDropTxt">Tap to add pictures of the diagram</span></label>
+    <label for="iText">Written steps</label>
+    <textarea id="iText" placeholder="1. Fold the square in half diagonally.&#10;2. Fold the left and right corners down to the bottom point..."></textarea>
+    <label for="iKey">Anthropic API key</label>
+    <input type="password" id="iKey" autocomplete="off" placeholder="sk-ant-..." value="${esc(store.apiKey())}">
+    <div class="small">Reading needs your own key from console.anthropic.com. It stays in this browser and is sent only to Anthropic. Each import costs a few cents.</div>
+    <div class="small">Works best for flat folds (valley, mountain, turn over). Squash, petal and reverse folds come out as the closest flat fold, and Claude tells you which ones.</div>
+    <div class="status hide" id="iStatus"><span class="spin"></span><span id="iStatusTxt">Reading</span></div>
+    <div class="acts"><button class="btn main" id="iGo">Read and fold</button></div>
+    <div class="acts"><button class="btn" id="iTrace">Just show the picture while I fold</button><button class="btn" id="iJson">Open a .json file</button></div>`, (el, close) => {
+    const file = el.querySelector('#iFile');
+    file.onchange = async () => {
+      const { shrinkImage } = await import('./ai.js');
+      images = [];
+      const files = [...file.files].slice(0, 4);
+      for (const f of files) images.push(await shrinkImage(f));
+      el.querySelector('#iDropTxt').textContent = `${images.length} picture${images.length === 1 ? '' : 's'} added. Tap to change.`;
+      const old = el.querySelector('#iDrop img'); if (old) old.remove();
+      if (files[0]) { const img = document.createElement('img'); img.src = URL.createObjectURL(files[0]); el.querySelector('#iDrop').prepend(img); el._first = files[0]; }
+    };
+    el.querySelector('#iJson').onclick = () => { close(); $('jsonFile').click(); };
+    el.querySelector('#iTrace').onclick = () => {
+      close();
+      go('#/make');
+      setTimeout(() => {
+        if (el._first) { $('refImg').src = URL.createObjectURL(el._first); $('ref').classList.remove('hide'); }
+        else $('picBtn').click();
+      }, 120);
+    };
+    let ctrl = null;
+    el.querySelector('#iGo').onclick = async () => {
+      const key = el.querySelector('#iKey').value.trim();
+      const text = el.querySelector('#iText').value.trim();
+      if (ctrl) { ctrl.abort(); return; }
+      if (!images.length && !text) return toast('Add a picture or some steps');
+      if (!key) return toast('Add your API key first');
+      store.setApiKey(key);
+      const status = el.querySelector('#iStatus'), stxt = el.querySelector('#iStatusTxt'), go_ = el.querySelector('#iGo');
+      status.classList.remove('hide');
+      stxt.textContent = 'Reading the instructions';
+      go_.textContent = 'Stop';
+      ctrl = new AbortController();
+      try {
+        const ai = await import('./ai.js');
+        const { def, notes } = await ai.convert({
+          apiKey: key, source: { images, text }, signal: ctrl.signal,
+          onStep: (d) => { stxt.textContent = `Folded step ${d.steps.length}`; },
+        });
+        store.saveMine(def);
+        close();
+        go('#/make/' + encodeURIComponent(def.id));
+        if (notes) setTimeout(() => sheetModal(`<h2>${esc(def.name)}</h2><p>${esc(notes)}</p><div class="acts"><button class="btn main" id="nOk">OK</button></div>`, (e2, c2) => (e2.querySelector('#nOk').onclick = c2)), 500);
+        else toast(`${def.steps.length} folds ready`);
+      } catch (err) {
+        const ai = await import('./ai.js');
+        stxt.textContent = ai.explainError(err);
+        status.querySelector('.spin').classList.add('hide');
+        setTimeout(() => status.querySelector('.spin').classList.remove('hide'), 4000);
+      } finally { ctrl = null; go_.textContent = 'Read and fold'; }
+    };
+  });
+}
+
+// ---------- routing ----------
+function showScreen(name) {
+  screen = name;
+  $('home').classList.toggle('hide', name !== 'home');
+  $('foldUI').classList.toggle('hide', name !== 'fold');
+  $('studioUI').classList.toggle('hide', name !== 'studio');
+  view.paused = name === 'home';
+  if (name !== 'studio') $('ref').classList.add('hide');
+}
+
+function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
+
+function route() {
+  const h = location.hash.replace(/^#\/?/, '');
+  const [kind, ...rest] = h.split('/');
+  const arg = decodeURIComponent(rest.join('/'));
+  if (kind === 'fold' && getModel(arg)) return startFold(getModel(arg));
+  if (kind === 'mine') {
+    const m = store.mine().find((x) => x.id === arg);
+    if (m) return startFold({ ...m, custom: true });
+  }
+  if (kind === 'm' && arg) {
+    try { const m = decodeModel(rest.join('/')); build(m); return startFold(m); } catch { toast('That link is broken'); }
+  }
+  if (kind === 'make') {
+    const m = arg && store.mine().find((x) => x.id === arg);
+    return startStudio(m ? JSON.parse(JSON.stringify(m)) : newDef());
+  }
+  player.stop(); studio.stop();
+  showScreen('home');
+  renderHome();
+}
+addEventListener('hashchange', route);
+
+// ---------- boot ----------
+document.fonts?.ready.finally?.(() => {});
+requestAnimationFrame(() => {
+  try { makeThumbs(); } catch (e) { console.warn(e); }
+  route();
+  setTimeout(() => $('loader').classList.add('out'), 250);
+});
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// test hook
+window.__crease = { view, player, studio, MODELS, go };

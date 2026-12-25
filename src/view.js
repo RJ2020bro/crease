@@ -1,0 +1,444 @@
+// Three.js view of the sheet: paper material, soft light, guides, camera.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { paperTextures } from './look.js';
+
+const UP = new THREE.Vector3(0, 0, 1);
+const LIFT = 0.0012;
+
+export class View {
+  constructor(canvas, opts = {}) {
+    this.canvas = canvas;
+    this.phone = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
+    const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.preserve });
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.phone ? 2 : 2));
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFShadowMap;
+    r.toneMapping = THREE.NeutralToneMapping;
+    r.toneMappingExposure = 1.12;
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer = r;
+
+    const scene = (this.scene = new THREE.Scene());
+    const cam = (this.camera = new THREE.PerspectiveCamera(32, 1, 0.02, 60));
+    cam.up.copy(UP);
+    cam.position.set(0, -1.6, 2.6);
+
+    scene.add(new THREE.HemisphereLight(0xfffbf4, 0xe6d8c4, 1.9));
+    const key = (this.key = new THREE.DirectionalLight(0xfff3e2, 2.1));
+    key.position.set(-1.4, -1.0, 3.2);
+    key.castShadow = true;
+    const sm = this.phone ? 1024 : 2048;
+    key.shadow.mapSize.set(sm, sm);
+    const sc = key.shadow.camera;
+    sc.left = sc.bottom = -1.3; sc.right = sc.top = 1.3; sc.near = 0.5; sc.far = 8;
+    key.shadow.bias = -0.0004;
+    key.shadow.normalBias = 0.004;
+    key.shadow.radius = 3;
+    scene.add(key, key.target);
+    const rim = new THREE.DirectionalLight(0xdfe8ff, 0.45);
+    rim.position.set(2, 2.5, 1.5);
+    scene.add(rim);
+
+    const ground = (this.ground = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.ShadowMaterial({ color: 0x5a3c22, opacity: 0.2 })));
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    this.root = new THREE.Group();
+    scene.add(this.root);
+
+    // paper
+    this.geo = new THREE.BufferGeometry();
+    this.cap = 0;
+    this.mat = new THREE.MeshStandardMaterial({ roughness: 0.86, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    this.uniforms = { backMap: { value: null }, uHi: { value: 0 } };
+    this.mat.onBeforeCompile = (sh) => {
+      sh.uniforms.backMap = this.uniforms.backMap;
+      sh.uniforms.uHi = this.uniforms.uHi;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float aHi;\nvarying float vHi;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHi = aHi;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D backMap;\nuniform float uHi;\nvarying float vHi;')
+        .replace('#include <map_fragment>', `
+#ifdef USE_MAP
+  vec4 sampledDiffuseColor = gl_FrontFacing ? texture2D( map, vMapUv ) : texture2D( backMap, vMapUv );
+  diffuseColor *= sampledDiffuseColor;
+#endif
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.0, 0.93, 0.72 ), vHi * uHi * 0.45 );`);
+    };
+    this.mesh = new THREE.Mesh(this.geo, this.mat);
+    this.mesh.castShadow = true;
+    this.mesh.receiveShadow = true;
+    this.mesh.frustumCulled = false;
+    this.root.add(this.mesh);
+
+    this.lineGeo = new THREE.BufferGeometry();
+    this.lines = new THREE.LineSegments(this.lineGeo, new THREE.LineBasicMaterial({ color: 0x3a2c22, transparent: true, opacity: 0.32 }));
+    this.lines.frustumCulled = false;
+    this.root.add(this.lines);
+
+    this.guides = new THREE.Group();
+    this.scene.add(this.guides);
+    this.makeGuides();
+
+    this.decals = new THREE.Group();
+    this.root.add(this.decals);
+
+    this.controls = new OrbitControls(cam, canvas);
+    const c = this.controls;
+    c.enableDamping = true;
+    c.dampingFactor = 0.09;
+    c.enablePan = false;
+    c.rotateSpeed = 0.7;
+    c.minPolarAngle = 0;
+    c.maxPolarAngle = Math.PI * 0.47;
+    c.minDistance = 0.6;
+    c.maxDistance = 8;
+    c.addEventListener('change', () => this.dirty());
+
+    this.inset = { bottom: 0, left: 0, top: 0 };
+    this.fit = { target: new THREE.Vector3(), dist: 2.8, t: 1, from: null };
+    this.raycaster = new THREE.Raycaster();
+    this.faces = [];
+    this.time = 0;
+    this.needs = true;
+    this.onFrame = null;
+    this.paused = false;
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+    const loop = (t) => {
+      requestAnimationFrame(loop);
+      if (this.paused) return;
+      const dt = Math.min(0.05, (t - (this.last || t)) / 1000);
+      this.last = t;
+      this.time += dt;
+      let busy = false;
+      if (this.onFrame) busy = this.onFrame(dt) || busy;
+      busy = this.stepFit(dt) || busy;
+      if (this.controls.enabled) this.controls.update(); // fires change when moving
+      if (this.uniforms.uHi.value > 0) { busy = true; }
+      if (busy) this.needs = true;
+      if (this.needs) { this.needs = false; this.renderer.render(this.scene, this.camera); }
+    };
+    requestAnimationFrame(loop);
+  }
+
+  dirty() { this.needs = true; }
+
+  setPaper(model) {
+    const t = paperTextures(model);
+    if (this.mat.map) { this.mat.map.dispose(); this.uniforms.backMap.value.dispose(); }
+    this.mat.map = t.front;
+    this.uniforms.backMap.value = t.back;
+    this.mat.needsUpdate = true;
+    this.dirty();
+  }
+
+  resize() {
+    const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight;
+    this.w = w; this.h = h;
+    this.renderer.setSize(w, h, false);
+    this.applyInset();
+    this.dirty();
+  }
+
+  setInset(inset) { Object.assign(this.inset, inset); this.applyInset(); this.refit(); }
+
+  applyInset() {
+    const { w, h } = this;
+    const L = this.inset.left || 0, B = this.inset.bottom || 0, T = this.inset.top || 0;
+    const fw = w + L, fh = h + B + T;
+    this.camera.aspect = fw / fh;
+    // extra frame on the left/top/bottom moves the optical centre into the visible area
+    this.camera.setViewOffset(fw, fh, 0, B, w, h);
+    this.camera.updateProjectionMatrix();
+    this.dirty();
+  }
+
+  // ---------- geometry ----------
+  // faces: [{id, poly}], mats: Map id -> Matrix4, opts: {pose: Matrix4, hi: Set}
+  draw(faces, mats, opts = {}) {
+    const P = opts.pose || null;
+    const hi = opts.hi;
+    let tris = 0, segs = 0;
+    for (const f of faces) { tris += f.poly.length - 2; segs += f.poly.length; }
+    if (tris * 3 > this.cap) {
+      this.cap = Math.ceil(tris * 3 * 1.5) + 64;
+      this.pos = new Float32Array(this.cap * 3);
+      this.nor = new Float32Array(this.cap * 3);
+      this.uv = new Float32Array(this.cap * 2);
+      this.hiA = new Float32Array(this.cap);
+      this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+      this.geo.setAttribute('normal', new THREE.BufferAttribute(this.nor, 3).setUsage(THREE.DynamicDrawUsage));
+      this.geo.setAttribute('uv', new THREE.BufferAttribute(this.uv, 2).setUsage(THREE.DynamicDrawUsage));
+      this.geo.setAttribute('aHi', new THREE.BufferAttribute(this.hiA, 1).setUsage(THREE.DynamicDrawUsage));
+      this.lcap = this.cap * 2;
+      this.lpos = new Float32Array(this.lcap * 3);
+      this.lineGeo.setAttribute('position', new THREE.BufferAttribute(this.lpos, 3).setUsage(THREE.DynamicDrawUsage));
+    }
+    const w = this.sheetW, h = this.sheetH;
+    const m = new THREE.Matrix4(), v = new THREE.Vector3(), n = new THREE.Vector3(), nm = new THREE.Matrix3();
+    const pts = [];
+    let minZ = Infinity;
+    // first pass: transform
+    const all = [];
+    for (const f of faces) {
+      m.copy(mats.get(f.id));
+      if (P) m.premultiply(P);
+      nm.setFromMatrix4(m);
+      n.set(0, 0, 1).applyMatrix3(nm).normalize();
+      const wp = f.poly.map((p) => { v.set(p[0], p[1], 0).applyMatrix4(m); if (v.z < minZ) minZ = v.z; return [v.x, v.y, v.z]; });
+      all.push({ f, wp, n: n.clone() });
+    }
+    const lift = LIFT - (isFinite(minZ) ? minZ : 0);
+    this.lift = lift;
+    let i3 = 0, i2 = 0, i1 = 0, l3 = 0;
+    for (const { f, wp, n: nn } of all) {
+      const isHi = hi && hi.has(f.id) ? 1 : 0;
+      const put = (k) => {
+        const q = wp[k], p = f.poly[k];
+        this.pos[i3] = q[0]; this.pos[i3 + 1] = q[1]; this.pos[i3 + 2] = q[2] + lift;
+        this.nor[i3] = nn.x; this.nor[i3 + 1] = nn.y; this.nor[i3 + 2] = nn.z;
+        this.uv[i2] = (p[0] + w / 2) / w; this.uv[i2 + 1] = (p[1] + h / 2) / h;
+        this.hiA[i1] = isHi;
+        i3 += 3; i2 += 2; i1 += 1;
+      };
+      for (let k = 1; k < wp.length - 1; k++) { put(0); put(k); put(k + 1); }
+      for (let k = 0; k < wp.length; k++) {
+        const a = wp[k], b = wp[(k + 1) % wp.length];
+        const o = 0.0003;
+        this.lpos[l3++] = a[0] + nn.x * o; this.lpos[l3++] = a[1] + nn.y * o; this.lpos[l3++] = a[2] + lift + nn.z * o;
+        this.lpos[l3++] = b[0] + nn.x * o; this.lpos[l3++] = b[1] + nn.y * o; this.lpos[l3++] = b[2] + lift + nn.z * o;
+      }
+    }
+    for (const k of ['position', 'normal', 'uv', 'aHi']) this.geo.attributes[k].needsUpdate = true;
+    this.geo.setDrawRange(0, i1);
+    this.geo.computeBoundingSphere();
+    this.lineGeo.attributes.position.needsUpdate = true;
+    this.lineGeo.setDrawRange(0, l3 / 3);
+    this.lastDrawn = all;
+    this.dirty();
+    return all;
+  }
+
+  setSheetSize(w, h) { this.sheetW = w; this.sheetH = h; }
+
+  // bounds of what was last drawn (world, includes lift)
+  drawnBounds() {
+    const b = new THREE.Box3();
+    if (!this.lastDrawn) return b;
+    for (const d of this.lastDrawn) for (const q of d.wp) b.expandByPoint(new THREE.Vector3(q[0], q[1], q[2] + this.lift));
+    return b;
+  }
+
+  // ---------- camera framing ----------
+  frameTo(box, { instant = false, tilt = 0.72, azimuth = null } = {}) {
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const r = Math.max(0.18, 0.5 * Math.hypot(size.x, size.y, size.z));
+    const { w, h } = this;
+    const L = this.inset.left || 0, B = this.inset.bottom || 0, T = this.inset.top || 0;
+    const fh = h + B + T, fw = w + L;
+    const vfov = (this.camera.fov * Math.PI) / 180;
+    const visH = Math.max(120, h - B - T), visW = Math.max(120, w - L);
+    const tanV = Math.tan(vfov / 2) * (visH / fh);
+    const tanH = Math.tan(vfov / 2) * (fw / fh) * (visW / fw);
+    const dist = (r * 1.18) / Math.min(tanV, tanH);
+    this.fit.from = { target: this.controls.target.clone(), pos: this.camera.position.clone() };
+    const dir = this.camera.position.clone().sub(this.controls.target).normalize();
+    if (azimuth !== null || !isFinite(dir.x) || this.fit.reset) {
+      const az = azimuth ?? -Math.PI / 2;
+      dir.set(Math.cos(az) * Math.sin(tilt), Math.sin(az) * Math.sin(tilt), Math.cos(tilt));
+      this.fit.reset = false;
+    }
+    this.fit.to = { target: center, pos: center.clone().add(dir.multiplyScalar(dist)) };
+    this.fit.t = instant ? 1 : 0;
+    if (instant) { this.controls.target.copy(center); this.camera.position.copy(this.fit.to.pos); this.controls.update(); }
+    this.lastBox = box.clone();
+    this.dirty();
+  }
+
+  refit() { if (this.lastBox) this.frameTo(this.lastBox, { instant: true }); }
+
+  resetView() { this.fit.reset = true; }
+
+  stepFit(dt) {
+    if (this.fit.t >= 1 || !this.fit.to) return false;
+    this.fit.t = Math.min(1, this.fit.t + dt / 0.7);
+    const e = 1 - Math.pow(1 - this.fit.t, 3);
+    this.controls.target.lerpVectors(this.fit.from.target, this.fit.to.target, e);
+    this.camera.position.lerpVectors(this.fit.from.pos, this.fit.to.pos, e);
+    return true;
+  }
+
+  // ---------- picking ----------
+  ndc(x, y) {
+    const r = this.canvas.getBoundingClientRect();
+    return new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+  }
+
+  hitPaper(x, y) {
+    this.raycaster.setFromCamera(this.ndc(x, y), this.camera);
+    const hits = this.raycaster.intersectObject(this.mesh, false);
+    return hits[0] || null;
+  }
+
+  // point on the table plane (z = height)
+  tablePoint(x, y, z = 0) {
+    this.raycaster.setFromCamera(this.ndc(x, y), this.camera);
+    const plane = new THREE.Plane(UP, -z);
+    const p = new THREE.Vector3();
+    return this.raycaster.ray.intersectPlane(plane, p) ? p : null;
+  }
+
+  toScreen(v) {
+    const p = v.clone().project(this.camera);
+    const r = this.canvas.getBoundingClientRect();
+    return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
+  }
+
+  // ---------- guides ----------
+  makeGuides() {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 8;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 36, 8);
+    this.dashTex = new THREE.CanvasTexture(c);
+    this.dashTex.wrapS = THREE.RepeatWrapping;
+    const c2 = document.createElement('canvas');
+    c2.width = 128; c2.height = 8;
+    const g2 = c2.getContext('2d');
+    g2.fillStyle = '#fff'; g2.fillRect(0, 0, 60, 8); g2.fillRect(80, 0, 14, 8);
+    this.dashDotTex = new THREE.CanvasTexture(c2);
+    this.dashDotTex.wrapS = THREE.RepeatWrapping;
+    this.lineMat = new THREE.MeshBasicMaterial({ color: 0xd2492a, map: this.dashTex, transparent: true, depthWrite: false, alphaTest: 0.5, side: THREE.DoubleSide });
+    this.lineMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.lineMat);
+    this.lineMesh.renderOrder = 3;
+    this.arrowMat = new THREE.MeshBasicMaterial({ color: 0x2b2522, transparent: true, opacity: 0.85, depthWrite: false });
+    this.arrow = new THREE.Group();
+    this.guides.add(this.lineMesh, this.arrow);
+    this.guides.visible = false;
+  }
+
+  // seg: [[x,y],[x,y]] fold line; a, b: Vector3 start/end of the arrow; kind valley|mountain
+  showGuides(g) {
+    if (!g) { this.guides.visible = false; this.dirty(); return; }
+    this.guides.visible = true;
+    const z = g.z ?? 0.01;
+    if (g.seg) {
+      const [p, q] = g.seg;
+      const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const ext = 0.04;
+      const L = len + ext * 2;
+      this.lineMesh.visible = true;
+      this.lineMesh.scale.set(L, 0.012, 1);
+      this.lineMesh.position.set((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, z + 0.002);
+      this.lineMesh.rotation.set(0, 0, Math.atan2(q[1] - p[1], q[0] - p[0]));
+      const tex = g.kind === 'mountain' ? this.dashDotTex : this.dashTex;
+      this.lineMat.map = tex;
+      this.lineMat.color.set(g.kind === 'mountain' ? 0x3c63b0 : 0xd2492a);
+      tex.repeat.set(L / (g.kind === 'mountain' ? 0.09 : 0.05), 1);
+      this.lineMat.needsUpdate = true;
+    } else this.lineMesh.visible = false;
+    // arrow
+    this.arrow.clear();
+    if (g.a && g.b) {
+      const a = g.a, b = g.b;
+      const mid = a.clone().add(b).multiplyScalar(0.5);
+      const d = a.distanceTo(b);
+      const lift = g.kind === 'turn' ? 0 : Math.max(0.08, d * 0.45);
+      mid.z += lift;
+      if (g.kind === 'mountain') mid.z = Math.max(a.z, b.z) + lift * 0.6;
+      const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+      const tube = new THREE.TubeGeometry(curve, 24, 0.006, 6, false);
+      this.arrow.add(new THREE.Mesh(tube, this.arrowMat));
+      const tip = curve.getPoint(1), pre = curve.getPoint(0.9);
+      const head = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.06, 10), this.arrowMat);
+      head.position.copy(tip);
+      head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tip.clone().sub(pre).normalize());
+      this.arrow.add(head);
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 8), this.arrowMat);
+      dot.position.copy(a);
+      this.arrow.add(dot);
+    }
+    this.arrow.renderOrder = 4;
+    this.dirty();
+  }
+
+  guideOpacity(o) {
+    this.lineMat.opacity = o; this.arrowMat.opacity = 0.85 * o;
+    this.lineMat.alphaTest = o < 0.99 ? 0 : 0.5;
+    this.lineMat.needsUpdate = true;
+    this.guides.visible = o > 0.01 && this.guides.visible;
+    this.dirty();
+  }
+
+  // ---------- decals (eyes etc.) ----------
+  clearDecals() { this.decals.clear(); this.dirty(); }
+
+  addFace(spec) {
+    this.clearDecals();
+    if (!spec || !this.lastDrawn) return;
+    const ink = new THREE.MeshBasicMaterial({ color: 0x1f1a17 });
+    const shine = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const topZ = (x, y) => {
+      this.raycaster.set(new THREE.Vector3(x, y, 5), new THREE.Vector3(0, 0, -1));
+      const h = this.raycaster.intersectObject(this.mesh, false)[0];
+      return h ? h.point.z : null;
+    };
+    const put = (p, r, eye) => {
+      const z = topZ(p[0], p[1]);
+      if (z === null) return;
+      const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24), ink);
+      m.position.set(p[0], p[1], z + 0.0015);
+      m.scale.setScalar(0.001);
+      m.userData.target = 1;
+      this.decals.add(m);
+      if (eye) {
+        const s = new THREE.Mesh(new THREE.CircleGeometry(r * 0.32, 12), shine);
+        s.position.set(p[0] + r * 0.3, p[1] + r * 0.32, z + 0.0022);
+        s.scale.setScalar(0.001);
+        s.userData.target = 1;
+        this.decals.add(s);
+      }
+    };
+    for (const e of spec.eyes || []) put(e, 0.028, true);
+    if (spec.nose) put(spec.nose, 0.034, false);
+    this.decalT = 0;
+  }
+
+  stepDecals(dt) {
+    if (!this.decals.children.length || this.decalT >= 1) return false;
+    this.decalT = Math.min(1, this.decalT + dt / 0.45);
+    const t = this.decalT;
+    const s = 1 + 0.25 * Math.sin(t * Math.PI) ; // little pop
+    for (const m of this.decals.children) m.scale.setScalar(Math.max(0.001, t * s));
+    return true;
+  }
+
+  // ---------- thumbnails ----------
+  thumbnail(size = 256) {
+    const old = { w: this.w, h: this.h, inset: { ...this.inset }, pos: this.camera.position.clone(), tgt: this.controls.target.clone() };
+    const r = this.renderer;
+    const prevPR = r.getPixelRatio();
+    r.setPixelRatio(1);
+    r.setSize(size, size, false);
+    this.w = size; this.h = size; this.inset = { left: 0, bottom: 0, top: 0 };
+    this.applyInset();
+    const b = this.drawnBounds();
+    const fitBack = this.fit;
+    this.fit = { target: new THREE.Vector3(), dist: 1, t: 1 };
+    this.frameTo(b, { instant: true, tilt: 0.62, azimuth: -Math.PI / 2 - 0.35 });
+    this.guides.visible = false;
+    r.render(this.scene, this.camera);
+    const url = this.canvas.toDataURL('image/png');
+    this.fit = fitBack;
+    r.setPixelRatio(prevPR);
+    this.inset = old.inset;
+    this.resize();
+    this.camera.position.copy(old.pos); this.controls.target.copy(old.tgt);
+    this.controls.update();
+    return url;
+  }
+}
