@@ -1,5 +1,5 @@
 // Network first, cache as fallback, so updates show up right away and it still opens offline.
-const CACHE = 'crease-v7';
+const CACHE = 'crease-v8';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {

@@ -82,6 +82,10 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: 0; mar
 .sec-h { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14px; }
 .sec-h h2 { font-size: 28px; text-shadow: 0 1px 0 rgba(255,250,243,.7); }
 .sec-h span { color: var(--ink); font-size: 14px; font-weight: 800; background: var(--card); padding: 5px 12px; border-radius: 999px; box-shadow: var(--shadow); }
+.chips { display: flex; gap: 8px; overflow-x: auto; margin: -2px -4px 14px; padding: 2px 4px 6px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; border: 0; background: var(--card); color: var(--ink); font: 700 15px var(--sans); padding: 8px 15px; border-radius: 999px; box-shadow: 0 3px 0 #e3d3bf; cursor: pointer; }
+.chip.on { background: var(--ink); color: #fff8ef; box-shadow: 0 3px 0 #2a222b; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
 @media (max-width: 360px) { .grid { grid-template-columns: 1fr 1fr; gap: 10px; } .card h3 { font-size: 17px; } .card .txt { padding: 10px 11px 12px; } .card .meta { font-size: 13px; } }
 @media (min-width: 700px) { .grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; } }
@@ -285,6 +289,7 @@ footer { margin-top: 44px; color: var(--muted); font-size: 14px; display: flex; 
     </section>
     <section class="sec">
       <div class="sec-h"><h2>Models</h2><span id="doneCount"></span></div>
+      <div class="chips" id="chips" role="tablist"></div>
       <div class="grid" id="grid"></div>
     </section>
     <section class="sec">

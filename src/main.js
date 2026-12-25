@@ -3,7 +3,7 @@ import { Player } from './player.js';
 import { Studio } from './studio.js';
 import { MODELS, getModel, LESSONS, MOVES, moveOf } from './models.js';
 import { store, encodeModel, decodeModel, validate } from './store.js';
-import { build } from './paper.js';
+import { build, paperSize } from './paper.js';
 import { unlock, soundOn, setSound, sfx, music } from './sound.js';
 import { PAPERS, getPaper, withPaper, daily, dayKey } from './papers.js';
 import { woodCanvas } from './look.js';
@@ -66,7 +66,7 @@ $('musicBtn').onclick = () => { music.set(!music.on()); paintMusic(); };
 paintMusic();
 
 // ---------- thumbnails ----------
-const THUMB_V = 'crease-thumbs-12';
+const THUMB_V = 'crease-thumbs-13';
 let thumbs = {};
 try { thumbs = JSON.parse(localStorage.getItem(THUMB_V)) || {}; } catch {}
 function makeThumbs() {
@@ -75,17 +75,20 @@ function makeThumbs() {
     if (thumbs[m.id]) continue;
     const { states, motions } = build(m);
     const s = states[states.length - 1];
-    view.setSheetSize(m.paper?.w ?? 1, m.paper?.h ?? 1);
+    view.setSheetSize(...paperSize(m.paper));
     view.setPaper(m);
     const player = { motions, n: motions.length };
     const P = Player.prototype.poseMatrix.call(player, motions.length, 1);
     view.draw(s.faces, new Map(s.faces.map((f) => [f.id, f.W])), { pose: P });
     if (m.face) view.addFace(m.face), view.decals.children.forEach((d) => d.scale.setScalar(1));
-    thumbs[m.id] = view.thumbnail(360);
+    thumbs[m.id] = view.thumbnail(300);
     view.clearDecals();
     made = true;
   }
-  if (made) { try { localStorage.setItem(THUMB_V, JSON.stringify(thumbs)); } catch {} }
+  if (made) {
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('crease-thumbs-') && k !== THUMB_V) localStorage.removeItem(k); } } catch {}
+    try { localStorage.setItem(THUMB_V, JSON.stringify(thumbs)); } catch {}
+  }
 }
 
 // ---------- stars, daily fold and shelf ----------
@@ -177,13 +180,19 @@ function confetti(colors) {
 }
 
 // ---------- home ----------
+let modelFilter = 'all';
 function renderHome() {
   const done = store.done();
   const stars = store.stars();
   renderExtras();
   $('heroArt').innerHTML = ['dart', 'fox', 'cup'].map((id, k) => thumbs[id] ? `<img src="${thumbs[id]}" alt="" style="--k:${k}">` : '').join('');
-  const grid = MODELS.filter((m) => !m.base);
-  $('doneCount').textContent = done.size ? `${[...done].filter((id) => grid.some((m) => m.id === id)).length} of ${grid.length} folded` : `${grid.length} to fold`;
+  const all = MODELS.filter((m) => !m.base);
+  const FILTERS = [['all', 'All'], ['new', 'New'], ['1', 'Easy'], ['2', 'Medium'], ['3', 'Tricky'], ['base', 'Bases']];
+  const grid = MODELS.filter((m) => modelFilter === 'all' ? !m.base : modelFilter === 'base' ? m.base : modelFilter === 'new' ? !m.base && !done.has(m.id) : !m.base && String(m.level) === modelFilter)
+    .sort((x, y) => (modelFilter === 'all' ? x.level - y.level : 0));
+  $('chips').innerHTML = FILTERS.map(([k, t]) => `<button class="chip ${k === modelFilter ? 'on' : ''}" data-k="${k}" role="tab" aria-selected="${k === modelFilter}">${t}</button>`).join('');
+  $('chips').querySelectorAll('.chip').forEach((c) => (c.onclick = () => { modelFilter = c.dataset.k; renderHome(); }));
+  $('doneCount').textContent = done.size ? `${[...done].filter((id) => all.some((m) => m.id === id)).length} of ${all.length} folded` : `${all.length} to fold`;
   // lesson path
   const nextLesson = LESSONS.findIndex((l) => !done.has(l.id));
   $('lessonCount').textContent = nextLesson < 0 ? 'All done' : `${LESSONS.filter((l) => done.has(l.id)).length} of ${LESSONS.length}`;
@@ -197,7 +206,7 @@ function renderHome() {
     </button>`;
   }).join('');
   $('lessons').querySelectorAll('.lesson').forEach((c) => (c.onclick = () => go('#/fold/' + c.dataset.id)));
-  $('grid').innerHTML = grid.map((m) => `
+  $('grid').innerHTML = (grid.length ? "" : `<p class="empty">Every model here is folded. Nice.</p>`) + grid.map((m) => `
     <button class="card" data-id="${m.id}" style="--tint:${tint(outColor(m))}">
       <div class="pic">${thumbs[m.id] ? `<img src="${thumbs[m.id]}" alt="" loading="lazy">` : ''}</div>
       ${done.has(m.id) ? '<span class="badge">Folded</span>' : ''}
@@ -241,9 +250,9 @@ const player = new Player(view, {
     const showMove = first && (mv !== 'valley' || i === 0);
     $('moveTag').classList.toggle('hide', !showMove);
     if (showMove) { $('moveName').textContent = MOVES[mv][0]; $('moveWhat').textContent = MOVES[mv][1]; }
-    const drag = m.kind === 'fold' || m.kind === 'turn';
+    const drag = m.kind === 'fold' || m.kind === 'turn' || m.kind === 'place';
     $('hint').classList.toggle('hide', !drag || i > 2);
-    $('hintText').textContent = m.kind === 'turn' ? 'Swipe sideways to turn the paper over.' : step.fold === 'mountain' ? 'Drag along the arrow. This one folds behind.' : 'Drag the paper along the arrow.';
+    $('hintText').textContent = m.kind === 'place' ? 'Drag the piece along the arrow onto the other one.' : m.kind === 'turn' ? 'Swipe sideways to turn the paper over.' : step.fold === 'mountain' ? 'Drag along the arrow. This one folds behind.' : 'Drag the paper along the arrow.';
     $('autoBtn').textContent = drag ? 'Fold it for me' : 'Next';
     $('prevBtn').disabled = i === 0;
     fitPanel();
@@ -274,7 +283,7 @@ function celebrate(m) {
   const colors = [m.color, m.back, '#e8a73a', '#ffffff'].filter((c, i, a) => a.indexOf(c) === i);
   setTimeout(() => confetti(colors), 120);
   if (m.custom) return;
-  const foldable = player.motions.filter((x) => x.kind === 'fold' || x.kind === 'turn').length;
+  const foldable = player.motions.filter((x) => x.kind === 'fold' || x.kind === 'turn' || x.kind === 'place').length;
   const got = assists === 0 ? 3 : assists <= Math.ceil(foldable / 4) ? 2 : 1;
   const before = store.totalStars();
   store.setStars(m.id, got);
@@ -312,7 +321,7 @@ function celebrate(m) {
 $('autoBtn').onclick = () => {
   unlock();
   const m = player.motions[player.i];
-  if (m && (m.kind === 'fold' || m.kind === 'turn') && !player.anim && !player.drag) assists += 1;
+  if (m && (m.kind === 'fold' || m.kind === 'turn' || m.kind === 'place') && !player.anim && !player.drag) assists += 1;
   player.play();
 };
 $('prevBtn').onclick = () => player.back();

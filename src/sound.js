@@ -30,7 +30,7 @@ export const music = {
   el: null, gain: null, k: 0,
   setup() {
     if (this.el || !init()) return !!this.el;
-    const el = new Audio(); el.preload = 'none'; el.crossOrigin = 'anonymous';
+    const el = new Audio(); el.preload = 'none';
     el.src = window.CREASE_MUSIC?.[0] || TRACKS[0];
     el.addEventListener('ended', () => { this.k = (this.k + 1) % TRACKS.length; el.src = window.CREASE_MUSIC?.[this.k] || TRACKS[this.k]; el.play().catch(() => {}); });
     try { const src = ctx.createMediaElementSource(el); this.gain = ctx.createGain(); this.gain.gain.value = 0; src.connect(this.gain).connect(ctx.destination); } catch { this.gain = null; }

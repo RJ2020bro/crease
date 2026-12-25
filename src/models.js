@@ -17,6 +17,8 @@ const cP = [-0.25, 0.36];
 const cTip = [-0.446, 0.780], cQ = [cTip[0] + 0.09 * 0.423, cTip[1] - 0.09 * 0.906];
 const petal = (s) => [[s * 0.5, s * 0.5, s * k, 0, 'V'], [s * 0.5, s * 0.5, 0, s * k, 'V'], [s * k, 0, 0, s * k, 'V'], [s * k, 0, s * 0.5, -s * 0.5, 'V'], [0, s * k, -s * 0.5, s * 0.5, 'V'], [s * k, 0, s * 0.5, 0, 'F'], [0, s * k, 0, s * 0.5, 'F']];
 
+import { MORE } from './models-more.js';
+
 export const MODELS = [
   {
     id: 'dart',
@@ -188,6 +190,8 @@ MODELS.push(
     steps: crane.steps.slice(0, 10) },
 );
 
+MODELS.push(...MORE);
+
 export function getModel(id) { return MODELS.find((m) => m.id === id); }
 
 // Lessons: one new move at a time, from a first fold to the crane.
@@ -215,10 +219,12 @@ export const MOVES = {
   square: ['Collapse', 'All the creases fold at once and the paper drops into shape.'],
   petal: ['Petal fold', 'A flap lifts up while both its sides fold in underneath.'],
   reverse: ['Inside reverse fold', 'The point turns inside out and slides up between the layers.'],
+  join: ['Put pieces together', 'Some models use more than one sheet. Fold each piece, then slide one onto the other.'],
   outside: ['Outside reverse fold', 'The layers open and wrap around the point from the outside.'],
 };
 
 export function moveOf(step) {
+  if (step.place != null) return 'join';
   if (step.reverse) return step.reverse === 'outside' ? 'outside' : 'reverse';
   if (step.creases) return step.move === 'petal' ? 'petal' : 'square';
   if (step.turn) return 'turn';

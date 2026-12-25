@@ -95,7 +95,7 @@ section { max-width: var(--w); margin: 0 auto; padding: 0 var(--pad); }
 @media (min-width: 760px) { .model-grid { grid-template-columns: repeat(4, 1fr); gap: 18px; } }
 .m { display: grid; text-decoration: none; border-radius: 20px; overflow: hidden; background: var(--card); box-shadow: 0 14px 28px -24px rgba(60,40,20,.6); transition: transform .15s; }
 .m:hover { transform: translateY(-3px) rotate(-.4deg); }
-.m img { width: 100%; aspect-ratio: 1 / .85; object-fit: contain; background: var(--t); padding: 8px; }
+.m img { width: 100%; aspect-ratio: 1 / .85; object-fit: contain; background: var(--t, #f3e7d8); padding: 8px; }
 .m b { font-family: var(--serif); font-weight: 400; font-size: 20px; padding: 10px 14px 0; }
 .m small { color: var(--muted); font-size: 14px; padding: 0 14px 14px; }
 

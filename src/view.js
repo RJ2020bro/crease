@@ -54,6 +54,7 @@ export class View {
     const mat = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.9), new THREE.MeshStandardMaterial({ map: matTexture(this.phone ? 512 : 1024, 22), roughness: 0.8 }));
     mat.position.z = -0.003; mat.receiveShadow = true;
     this.desk.add(wood, mat);
+    this.cutMat = mat;
     scene.add(this.desk);
 
     this.root = new THREE.Group();
@@ -276,7 +277,11 @@ export class View {
     return all;
   }
 
-  setSheetSize(w, h) { this.sheetW = w; this.sheetH = h; }
+  setSheetSize(w, h) {
+    this.sheetW = w; this.sheetH = h;
+    // wide multi-sheet layouts get a bigger cutting mat (scaled evenly, so the grid stays square)
+    if (this.cutMat) this.cutMat.scale.setScalar(Math.max(1, (w + 0.6) / 2.2, (h + 0.5) / 1.9));
+  }
 
   // bounds of what was last drawn (world, includes lift)
   drawnBounds() {
@@ -537,7 +542,7 @@ export class View {
     this.desk.visible = false; this.ground.visible = true;
     r.render(this.scene, this.camera);
     this.desk.visible = true; this.ground.visible = false;
-    const url = this.canvas.toDataURL('image/png');
+    const url = (() => { const w = this.canvas.toDataURL('image/webp', 0.86); return w.startsWith('data:image/webp') ? w : this.canvas.toDataURL('image/png'); })();
     this.fit = fitBack;
     r.setPixelRatio(prevPR);
     this.inset = old.inset;

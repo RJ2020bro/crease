@@ -19,12 +19,42 @@ function rotAbout(p, d, angle, z = 0) {
 
 function zOf(m) { return m.elements[14]; }
 
+// Corner lists of each sheet of a multi-sheet paper, in table coordinates.
+export function sheetPolys(def) {
+  return def.sheets.map((sh) => {
+    const w = sh.w ?? 1, h = sh.h ?? 1, r = ((sh.rot || 0) * Math.PI) / 180, c = Math.cos(r), sn = Math.sin(r);
+    return [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([x, y]) => [sh.c[0] + x * c - y * sn, sh.c[1] + x * sn + y * c]);
+  });
+}
+// Size of the box around all sheets, centred on 0,0 (texture coordinates assume that).
+export function paperSize(paper) {
+  if (!paper?.sheets) return [paper?.w ?? 1, paper?.h ?? 1];
+  let mx = 0, my = 0;
+  for (const poly of sheetPolys(paper)) for (const [x, y] of poly) { mx = Math.max(mx, Math.abs(x)); my = Math.max(my, Math.abs(y)); }
+  return [2 * mx, 2 * my];
+}
+
 export class Sheet {
   constructor(def) {
     if (!def) return; // for clone
-    const w = def.w ?? 1, h = def.h ?? 1;
+    const [w, h] = paperSize(def);
     this.w = w; this.h = h;
     this.nextId = 1;
+    if (def.sheets) {
+      // several separate sheets laid out side by side (models made from more than one piece of paper).
+      // Each poly sits at its place on the table, so faces can be picked by sheet later.
+      this.faces = sheetPolys(def).map((poly, i) => {
+        const sh = def.sheets[i];
+        const M = new Matrix4();
+        if ((sh.start || def.start) === 'back') M.makeTranslation(sh.c[0], 0, 0).multiply(new Matrix4().makeRotationY(Math.PI)).multiply(new Matrix4().makeTranslation(-sh.c[0], 0, 0));
+        return { id: i, poly, M, W: M.clone() };
+      });
+      this.nextId = def.sheets.length;
+      this.polys = sheetPolys(def);
+      this.flatNow = true;
+      this.stackZ();
+      return;
+    }
     const M = new Matrix4();
     if (def.rot) M.makeRotationZ((def.rot * Math.PI) / 180);
     if (def.start === 'back') M.premultiply(new Matrix4().makeRotationY(Math.PI));
@@ -35,7 +65,7 @@ export class Sheet {
 
   clone() {
     const s = new Sheet();
-    s.w = this.w; s.h = this.h; s.nextId = this.nextId; s.flatNow = this.flatNow;
+    s.w = this.w; s.h = this.h; s.nextId = this.nextId; s.flatNow = this.flatNow; s.polys = this.polys;
     s.faces = this.faces.map((f) => ({ id: f.id, poly: f.poly, M: f.M.clone(), W: f.W.clone(), flat: f.flat }));
     return s;
   }
@@ -152,6 +182,7 @@ function selectFaces(sheet, step, L) {
   const hasMoving = (f) => f.flat !== false && sheet.wpoly(f).some((q) => s(q) > 1e-7);
   const sel = step.sel || 'all';
   if (sel === 'all' || sel.flap) return sheet.faces.filter(hasMoving);
+  if (sel.sheet != null) return sheet.faces.filter((f) => hasMoving(f) && sheetOf(sheet, f) === sel.sheet);
   if (sel.region) {
     return sheet.faces.filter((f) => {
       if (!hasMoving(f)) return false;
@@ -182,6 +213,12 @@ function selectFaces(sheet, step, L) {
   return sheet.faces.filter((f) => chosen.has(f.id));
 }
 
+function sheetOf(sheet, f) {
+  if (!sheet.polys) return 0;
+  const c = centroid(f.poly);
+  return sheet.polys.findIndex((p) => insidePoly(p, c[0], c[1]));
+}
+
 function insidePoly(poly, x, y) {
   let c = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -198,6 +235,7 @@ export function applyStep(sheet, step) {
   if (step.pose) return { kind: 'pose', pre: sheet.clone(), post: sheet.clone(), pose: step.pose, moving: new Set() };
   if (step.multi) return multiStep(sheet, step);
   if (step.creases) return collapseStep(sheet, step);
+  if (step.place != null) return placeStep(sheet, step);
   if (!step.fold && !step.reverse) throw new Error('unknown step');
 
   const L = foldLine(step);
@@ -298,6 +336,42 @@ export function applyStep(sheet, step) {
     return { kind: 'fold', pre, post: back, folded: post, moving, axisP: L.p, axisD: [L.d[0], L.d[1], 0], angle, full, unfold: true, line: L };
   }
   return { kind: 'fold', pre, post, moving, axisP: L.p, axisD: [L.d[0], L.d[1], 0], axisZ, angle, full, line: L };
+}
+
+// Pick one finished piece up and set it on (or under) another: a rigid slide and turn.
+function placeStep(sheet, step) {
+  const pre = sheet.clone();
+  const ids = new Set(pre.faces.filter((f) => sheetOf(pre, f) === step.place).map((f) => f.id));
+  if (!ids.size) throw new Error('no such sheet');
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const f of pre.faces) if (ids.has(f.id)) for (const q of pre.wpoly(f)) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+  const center = [(x0 + x1) / 2, (y0 + y1) / 2];
+  const d = step.to || [0, 0], ang = ((step.rot || 0) * Math.PI) / 180;
+  const T = (e) => new Matrix4().makeTranslation(center[0] + d[0] * e, center[1] + d[1] * e, 0).multiply(new Matrix4().makeRotationZ(ang * e)).multiply(new Matrix4().makeTranslation(-center[0], -center[1], 0));
+  const post = pre.clone();
+  for (const f of post.faces) if (ids.has(f.id)) { f.M = T(1).multiply(f.M); f.W = T(1).multiply(f.W); }
+  const mov = post.faces.filter((f) => ids.has(f.id)), stay = post.faces.filter((f) => !ids.has(f.id));
+  post.faces = step.under ? [...mov, ...stay] : [...stay, ...mov];
+  post.stackZ();
+  const postW = new Map(post.faces.map((f) => [f.id, f.W]));
+  const poseFn = (t) => {
+    const e = ease(Math.max(0, Math.min(1, t)));
+    const lift = Math.sin(Math.PI * Math.min(1, t)) * 0.12;
+    const out = new Map();
+    for (const f of pre.faces) {
+      if (ids.has(f.id)) {
+        const W = T(e).multiply(f.W.clone());
+        const z0 = zOf(f.W), z1 = zOf(postW.get(f.id));
+        W.elements[14] = z0 + (z1 - z0) * e + lift;
+        out.set(f.id, W);
+      } else {
+        const z0 = zOf(f.W), z1 = zOf(postW.get(f.id));
+        out.set(f.id, new Matrix4().makeTranslation(0, 0, (z1 - z0) * e).multiply(f.W));
+      }
+    }
+    return out;
+  };
+  return { kind: 'place', pre, post, moving: ids, poseFn, center, to: d, full: true };
 }
 
 function turnOver(sheet) {

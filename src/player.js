@@ -1,6 +1,6 @@
 // Plays a model one fold at a time. The person drags the paper; the fold follows the finger.
 import * as THREE from 'three';
-import { build, poseAt, guideSegment, facesAt } from './paper.js';
+import { build, poseAt, guideSegment, facesAt, paperSize } from './paper.js';
 import { sfx, music } from './sound.js';
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -21,7 +21,7 @@ export class Player {
     const { states, motions } = build(model);
     this.states = states;
     this.motions = motions;
-    this.view.setSheetSize(model.paper?.w ?? 1, model.paper?.h ?? 1);
+    this.view.setSheetSize(...paperSize(model.paper));
     this.view.setPaper(model);
     this.view.controls.autoRotate = false;
     this.view.clearDecals();
@@ -65,6 +65,7 @@ export class Player {
   }
 
   hiSet(m) {
+    if (m.kind === 'place') return m.moving;
     if (m.kind !== 'fold') return null;
     if (m.subs) { const s = new Set(); for (const x of m.subs) for (const id of x.moving) s.add(id); return s; }
     return m.moving;
@@ -163,6 +164,11 @@ export class Player {
       this.dragA = a; this.dragB = b;
       v.showGuides({ a, b, kind: 'valley', z: topZ });
       v.uniforms.uHi.value = 0;
+    } else if (m.kind === 'place') {
+      const a = new THREE.Vector3(m.center[0], m.center[1], topZ + 0.01), b = new THREE.Vector3(m.center[0] + m.to[0], m.center[1] + m.to[1], topZ + 0.01);
+      this.dragA = a; this.dragB = b;
+      v.showGuides({ a, b, kind: 'valley', z: topZ });
+      v.uniforms.uHi.value = 1;
     } else { v.showGuides(null); v.uniforms.uHi.value = 0; this.dragA = null; }
   }
 
@@ -179,7 +185,7 @@ export class Player {
   canDrag() {
     if (!this.active || this.anim || this.i >= this.n) return false;
     const m = this.motions[this.i];
-    return m.kind === 'fold' || m.kind === 'turn';
+    return m.kind === 'fold' || m.kind === 'turn' || m.kind === 'place';
   }
 
   bindPointer() {
@@ -264,7 +270,7 @@ export class Player {
         if (post && !this.poseMatrix(this.i, 1)) for (const f of post.faces) top = Math.max(top, f.W.elements[14]);
         if (seg && !this.poseMatrix(this.i, 1)) this.view.sweep(seg, top);
       }
-      if (m.kind === 'fold' || m.kind === 'turn') music.duck();
+      if (m.kind === 'fold' || m.kind === 'turn' || m.kind === 'place') music.duck();
       this.i += 1;
       this.t = 0;
       this.view.guideOpacity(1);

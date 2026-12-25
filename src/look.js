@@ -1,3 +1,4 @@
+import { paperSize, sheetPolys } from './paper.js';
 // Paper textures, drawn once per model: colour, a quiet print and paper fibre.
 import * as THREE from 'three';
 
@@ -74,7 +75,28 @@ export function paperTextures(model, size) {
     t.userData = { base, g, n };
     return t;
   };
-  return { front: make(model.color || '#d9553a', model.patternBack ? null : model.pattern, 7), back: make(model.back || '#f6f1e7', model.patternBack ? model.pattern : null, 11) };
+  const tex = { front: make(model.color || '#d9553a', model.patternBack ? null : model.pattern, 7), back: make(model.back || '#f6f1e7', model.patternBack ? model.pattern : null, 11) };
+  // multi-sheet models: each sheet can be its own colour
+  if (model.paper?.sheets?.some((s) => s.color)) {
+    const [w, h] = paperSize(model.paper);
+    const polys = sheetPolys(model.paper);
+    for (const [key, side] of [['front', 'color'], ['back', 'back']]) {
+      const t = tex[key], { base, g, n } = t.userData;
+      model.paper.sheets.forEach((sh, i) => {
+        if (!sh[side]) return;
+        g.save(); g.beginPath();
+        polys[i].forEach(([x, y], k) => { const X = ((x + w / 2) / w) * n, Y = (1 - (y + h / 2) / h) * n; k ? g.lineTo(X, Y) : g.moveTo(X, Y); });
+        g.closePath(); g.clip();
+        g.fillStyle = sh[side]; g.fillRect(0, 0, n, n);
+        if (side === 'color' && sh.pattern && sh.pattern !== 'plain') pattern(g, n, sh.pattern, sh[side]);
+        fibre(g, n, 13 + i, 9);
+        g.restore();
+      });
+      base.getContext('2d').drawImage(g.canvas, 0, 0);
+      t.needsUpdate = true;
+    }
+  }
+  return tex;
 }
 
 // Press the creases into both sides of the paper: a soft dark valley with a light edge beside it,
