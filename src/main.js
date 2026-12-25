@@ -4,7 +4,7 @@ import { Studio } from './studio.js';
 import { MODELS, getModel, LESSONS, MOVES, moveOf } from './models.js';
 import { store, encodeModel, decodeModel, validate } from './store.js';
 import { build } from './paper.js';
-import { unlock, soundOn, setSound, sfx } from './sound.js';
+import { unlock, soundOn, setSound, sfx, music } from './sound.js';
 import { PAPERS, getPaper, withPaper, daily, dayKey } from './papers.js';
 import { woodCanvas } from './look.js';
 
@@ -61,6 +61,9 @@ function paintSound() { $('soundBtn').innerHTML = soundOn() ? SOUND_ON : SOUND_O
 $('soundBtn').onclick = () => { setSound(!soundOn()); paintSound(); if (soundOn()) { unlock(); sfx.crease(); } };
 paintSound();
 addEventListener('pointerdown', unlock, { once: true });
+function paintMusic() { $('musicBtn').textContent = 'Music: ' + (music.on() ? 'on' : 'off'); }
+$('musicBtn').onclick = () => { music.set(!music.on()); paintMusic(); };
+paintMusic();
 
 // ---------- thumbnails ----------
 const THUMB_V = 'crease-thumbs-12';

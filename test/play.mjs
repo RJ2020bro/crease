@@ -31,7 +31,7 @@ await p.waitForTimeout(1200);
 const pts = await p.evaluate(() => { const s = __crease.studio, v = __crease.view, z = s.topZ(), V = v.camera.position.constructor; return [v.toScreen(new V(-0.5, -0.5, z)), v.toScreen(new V(0.5, 0.5, z))]; });
 await p.mouse.move(pts[0].x, pts[0].y); await p.mouse.down();
 for (let k = 1; k <= 10; k++) await p.mouse.move(pts[0].x + (pts[1].x - pts[0].x) * k / 10, pts[0].y + (pts[1].y - pts[0].y) * k / 10);
-await p.mouse.up(); await p.waitForTimeout(1200);
+await p.mouse.up(); await p.waitForFunction(() => !__crease.studio.anim, null, { timeout: 8000 }).catch(() => {});
 const folds = await p.evaluate(() => __crease.studio.def.steps.length);
 console.log(`${folds === 1 ? 'ok  ' : 'FAIL'} studio drag fold`);
 if (folds !== 1) bad++;

@@ -1,7 +1,7 @@
 // Plays a model one fold at a time. The person drags the paper; the fold follows the finger.
 import * as THREE from 'three';
 import { build, poseAt, guideSegment, facesAt } from './paper.js';
-import { sfx } from './sound.js';
+import { sfx, music } from './sound.js';
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
@@ -264,7 +264,7 @@ export class Player {
         if (post && !this.poseMatrix(this.i, 1)) for (const f of post.faces) top = Math.max(top, f.W.elements[14]);
         if (seg && !this.poseMatrix(this.i, 1)) this.view.sweep(seg, top);
       }
-      if (m.kind === 'fold' || m.kind === 'turn') sfx.note(this.i / Math.max(1, this.n - 1));
+      if (m.kind === 'fold' || m.kind === 'turn') music.duck();
       this.i += 1;
       this.t = 0;
       this.view.guideOpacity(1);

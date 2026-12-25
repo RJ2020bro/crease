@@ -1,9 +1,11 @@
-@font-face { font-family: 'Fredoka'; src: url(../fonts/fredoka.woff2) format('woff2'); font-weight: 300 700; font-display: swap; }
-@font-face { font-family: 'Nunito'; src: url(../fonts/nunito.woff2) format('woff2'); font-weight: 200 1000; font-display: swap; }
+@font-face { font-family: 'Gluten'; src: url(../fonts/gluten.woff2) format('woff2'); font-weight: 500 700; font-display: swap; }
+@font-face { font-family: 'Mali'; src: url(../fonts/mali-500.woff2) format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Mali'; src: url(../fonts/mali-600.woff2) format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Mali'; src: url(../fonts/mali-700.woff2) format('woff2'); font-weight: 700; font-display: swap; }
 :root {
   --bg: #f1e4d4; --bg2: #f3e9dc; --card: #fffaf3; --ink: #463a48; --muted: #6c5f68; --line: rgba(70,58,72,.14);
   --accent: #ff7a6b; --accent-dk: #d9483b; --coralD: #e2574a; --blue: #2f6fd6; --mint: #8dbf9f;
-  --serif: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; --sans: 'Nunito', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
+  --serif: 'Gluten', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; --sans: 'Mali', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
   --shadow: 0 10px 30px rgba(90,60,50,.16), 0 2px 6px rgba(90,60,50,.08);
   --w: 1120px; --pad: clamp(20px, 5vw, 40px);
 }
