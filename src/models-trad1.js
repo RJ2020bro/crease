@@ -171,4 +171,63 @@ export const TRAD1 = [
     ],
     face: { eyes: [[-0.08, 0.4], [0.08, 0.4]], nose: [0, 0.34] },
   },
+  {
+    id: 'crow', name: 'Crow', blurb: 'A short neck and a sharp beak.', level: 2,
+    color: '#2b2a30', back: '#6e6c78', pattern: 'plain', paper: { rot: 45, start: 'back' },
+    steps: [
+      ...kiteHalf('head'),
+      neck(-0.32, 'Inside reverse fold the narrow point out, low down. A short neck.'),
+      head(-0.32, 0.27, 'Outside reverse fold the tip down. That is the head and the beak.', true),
+      { rotate: 90, text: 'Turn it on its side.' },
+      { pose: { x: 90, z: -20 }, text: 'Stand it up. Caw.' },
+    ],
+  },
+  {
+    id: 'flamingo', name: 'Flamingo', blurb: 'A pink bird with a very tall neck.', level: 2,
+    color: '#f2a3b3', back: '#e9748f', pattern: 'plain', paper: { rot: 45, start: 'back' },
+    steps: [
+      ...kiteHalf('neck'),
+      neck(0.16, 'Inside reverse fold the narrow point out, near the top. A very long neck.'),
+      head(0.16, 0.76, 'Reverse fold the tip down. That is the head.'),
+      { rotate: 90, text: 'Turn it on its side.' },
+      { pose: { x: 90, z: -20 }, text: 'Stand it up. A flamingo.' },
+    ],
+  },
+  {
+    id: 'needledart', name: 'Needle dart', blurb: 'The thinnest, fastest paper plane. Narrow it three times.', level: 2,
+    color: '#2a6f8f', back: '#f1f4f2', pattern: 'stripes', paper: { w: 0.70711, h: 1, start: 'back' },
+    steps: [
+      ...planeTop,
+      { fold: 'valley', from: [-aw, 0.5 - aw], to: [0, 0], text: 'Fold the long slanted edge to the center line.' },
+      { fold: 'valley', from: [aw, 0.5 - aw], to: [0, 0], text: 'And the other side.' },
+      { fold: 'valley', line: [[0, 0.5], [-0.12, -0.5]], move: [-0.2, -0.3], text: 'Fold the left edge to the center once more. Very thin now.' },
+      { fold: 'valley', line: [[0, 0.5], [0.12, -0.5]], move: [0.2, -0.3], text: 'And the right edge.' },
+      ...wings(0.5, 0.05),
+      { pose: { y: 90, x: -8 }, text: 'Throw it hard. It flies like an arrow.' },
+    ],
+  },
+  {
+    id: 'wallet', name: 'Wallet', blurb: 'A folded wallet with two pockets.', level: 1,
+    color: '#8a5a3a', back: '#e6d3b8', pattern: 'plain', paper: { start: 'back' },
+    steps: [
+      { fold: 'valley', from: [0, 0.5], to: [0, 0], text: 'Fold the top edge down to the middle.' },
+      { fold: 'valley', from: [0, -0.5], to: [0, 0], text: 'Fold the bottom edge up to the middle.' },
+      { turn: true, text: 'Turn it over.' },
+      { fold: 'valley', from: [-0.5, 0], to: [0, 0], text: 'Fold the left edge to the middle.' },
+      { fold: 'valley', from: [0.5, 0], to: [0, 0], text: 'And the right edge.' },
+      { fold: 'valley', from: [-0.2, 0.1], to: [0.2, 0.1], text: 'Fold it in half like a book. The pockets are inside.' },
+    ],
+  },
+  {
+    id: 'chick', name: 'Chick', blurb: 'A round little chick with a beak.', level: 1,
+    color: '#f4c430', back: '#ecb21c', pattern: 'plain', paper: { rot: 45, start: 'front' },
+    steps: [
+      { fold: 'mountain', from: [-a, 0], to: [-0.3, 0], text: 'Fold the left corner behind.' },
+      { fold: 'mountain', from: [a, 0], to: [0.3, 0], text: 'And the right corner.' },
+      { fold: 'mountain', from: [0, -a], to: [0, -0.35], text: 'Fold the bottom corner behind. The chick sits flat.' },
+      { fold: 'valley', from: [0, a], to: [0, 0.02], text: 'Fold the top corner down. That is the head.' },
+      { fold: 'valley', from: [0, 0.02], to: [0, 0.16], sel: { top: 1, at: [0.01, 0.06] }, text: 'Fold the tip back up a little. A beak.' },
+    ],
+    face: { eyes: [[-0.1, 0.24], [0.1, 0.24]] },
+  },
 ];

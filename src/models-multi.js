@@ -5,7 +5,7 @@ const a = r2 / 2;
 const nb = Math.hypot(r2 - 1, 1);
 
 // sheet centres for n diamonds side by side (they must not overlap)
-const XS = [[0], [-0.76, 0.76], [-1.52, 0, 1.52], [-2.28, -0.76, 0.76, 2.28]];
+const XS = [[0], [-0.76, 0.76], [-1.52, 0, 1.52], [-2.28, -0.76, 0.76, 2.28], [-3.04, -1.52, 0, 1.52, 3.04]];
 
 // Move a piece's step onto sheet k (centred at dx, dy) and pick that sheet.
 function onSheet(st, k, dx, dy) {
@@ -129,6 +129,16 @@ const owlHead = () => [
   { fold: 'mountain', from: [0, a], to: [0, 0.2], text: 'Fold the top point behind.' },
   { fold: 'valley', from: [-a, 0], to: [-0.15, 0.64], text: 'Fold the left corner straight up. An ear tuft.' },
   { fold: 'valley', from: [a, 0], to: [0.15, 0.64], text: 'And the right one.' },
+];
+
+const pigHead = () => [
+  { fold: 'valley', from: [0, a], to: [0, -a], text: 'Fold the top corner down to the bottom corner.' },
+  { fold: 'valley', from: [-a, 0], to: [0, -a], text: 'Fold the left corner down to the bottom point.' },
+  { fold: 'valley', from: [a, 0], to: [0, -a], text: 'And the right corner.' },
+  { fold: 'valley', from: [0, -a], to: [-0.36, 0.02], sel: { top: 2, at: [-0.04, -0.63] }, text: 'Fold the left flap up and out. An ear.' },
+  { fold: 'valley', from: [0, -a], to: [0.36, 0.02], sel: { top: 2, at: [0.04, -0.63] }, text: 'And the right ear.' },
+  { fold: 'valley', from: [0, -a], to: [0, -0.3], sel: { top: 1, at: [0, -0.66] }, text: 'Fold the front layer of the bottom point up. The snout.' },
+  { fold: 'mountain', from: [0, -a], to: [0, -0.45], sel: { bottom: 1, at: [0.03, -0.66] }, text: 'Fold the last point behind.' },
 ];
 
 export const MULTI = [
@@ -411,6 +421,79 @@ export const MULTI = [
     join: [
       { place: 0, at: [0, 0.28], text: 'Put the flower on top of the stem.' },
       { place: 2, at: [0.2, -0.38], rot: 35, under: true, text: 'Tuck the leaf behind the stem, leaning out.' },
+    ],
+  }),
+  multi({
+    id: 'pigbody', name: 'Sitting pig', blurb: 'The pig face on a round pink body. Two sheets.', level: 2,
+    pieces: [
+      { color: '#f0a4a0', back: '#fbe3dc', intro: 'Two sheets. The head first.', steps: pigHead() },
+      { color: '#e8948f', back: '#fbe3dc', intro: 'Now the body.', steps: [...triUp(), { fold: 'mountain', from: [0, a], to: [0, 0.3], text: 'Fold the top point behind.' }] },
+    ],
+    join: [{ place: 0, at: [0.76, 0.42], text: 'Put the head on top of the body.' }],
+    face: { eyes: [[0.64, 0.38], [0.88, 0.38]] },
+  }),
+  multi({
+    id: 'fish', name: 'Fish', blurb: 'A pointed body and a wide tail. Two sheets.', level: 1,
+    pieces: [
+      { color: '#f08a3c', back: '#fbe9d9', intro: 'Two sheets. The tail first.', steps: [...triUp(), { fold: 'mountain', from: [0, a], to: [0, 0.2], text: 'Fold the top point behind.' }] },
+      { color: '#f39a4a', back: '#fbe9d9', intro: 'Now the body.', steps: kite(false) },
+    ],
+    join: [
+      { place: 1, at: [0.76, 0], rot: 90, text: 'Turn the body so its point faces right.' },
+      { place: 0, at: [0.06, 0], rot: -90, under: true, text: 'Slide the tail under the wide end of the body.' },
+    ],
+    face: { eyes: [[1.1, 0.06]] },
+  }),
+  multi({
+    id: 'robot', name: 'Robot', blurb: 'A square head on a square body. Two sheets.', level: 1, xs: [-0.6, 0.6],
+    pieces: [
+      { color: '#9aa7b4', back: '#dde3ea', rot: 0, intro: 'Two sheets. The head: fold all four corners to the middle.', steps: blintz() },
+      { color: '#7d8b99', back: '#dde3ea', rot: 0, intro: 'Now the body.', steps: [
+        { fold: 'valley', from: [0, 0.5], to: [0, 0], text: 'Fold the top edge down to the middle.' },
+        { fold: 'valley', from: [-0.5, 0], to: [-0.2, 0], text: 'Fold the left edge in a little. An arm.' },
+        { fold: 'valley', from: [0.5, 0], to: [0.2, 0], text: 'And the right arm.' },
+      ] },
+    ],
+    join: [{ place: 0, at: [0.6, 0.48], rot: 45, text: 'Set the head on the body, turned on its point. Beep.' }],
+    face: { eyes: [[0.5, 0.5], [0.7, 0.5]], nose: [0.6, 0.4] },
+  }),
+  multi({
+    id: 'kimono', name: 'Kimono doll', blurb: 'A paper doll from Japan: a crossed robe and a small head. Two sheets.', level: 2, xs: [-0.6, 0.6],
+    pieces: [
+      { color: '#2a2523', back: '#f3dcc8', rot: 0, intro: 'Two sheets. The head first.', steps: [
+        { fold: 'valley', from: [0, 0.5], to: [0, -0.5], text: 'Fold the top edge down to the bottom edge.' },
+        { fold: 'valley', from: [-0.5, 0], to: [0.5, 0], text: 'Fold it in half side to side. A small square.' },
+        { fold: 'mountain', from: [0.5, 0], to: [0.38, -0.12], text: 'Fold the top corner behind.' },
+        { fold: 'mountain', from: [0.5, -0.5], to: [0.38, -0.38], text: 'And the bottom corner.' },
+        { fold: 'mountain', from: [0, 0], to: [0.12, -0.12], text: 'And the other top corner.' },
+        { fold: 'mountain', from: [0, -0.5], to: [0.12, -0.38], text: 'And the last one. The head is round now.' },
+      ] },
+      { color: '#c8465a', back: '#f3d9c8', rot: 0, intro: 'Now the robe.', steps: [
+        { fold: 'valley', line: [[-0.22, -1], [-0.22, 1]], move: [-0.45, 0], text: 'Fold the left side over, past the middle.' },
+        { fold: 'valley', line: [[0.22, -1], [0.22, 1]], move: [0.45, 0], text: 'Fold the right side over it. The robe crosses at the front.' },
+        { fold: 'mountain', from: [0, 0.5], to: [0, 0.34], text: 'Fold the top edge behind for the shoulders.' },
+      ] },
+    ],
+    join: [{ place: 0, at: [0.6, 0.6], text: 'Set the head on top of the robe.' }],
+  }),
+  multi({
+    id: 'pumpkin', name: 'Pumpkin', blurb: 'A round orange pumpkin with a stalk. Two sheets.', level: 1,
+    pieces: [
+      { color: '#f7e3cc', back: '#e8792b', intro: 'Two sheets. The pumpkin first.', steps: octagon(0.2) },
+      { color: '#4f7a33', back: '#dfe9d2', intro: 'Now the stalk.', steps: stem(-0.3) },
+    ],
+    join: [{ place: 1, at: [-0.76, 0.62], rot: 180, under: true, text: 'Tuck the stalk behind the top of the pumpkin.' }],
+  }),
+  multi({
+    id: 'shamrock', name: 'Shamrock', blurb: 'Three round leaves and a stem. Four sheets.', level: 2,
+    pieces: [
+      ...[0, 1, 2].map((k) => ({ color: '#e4efd9', back: ['#3f9a4a', '#358a40', '#3f9a4a'][k], intro: k ? 'The next leaf the same way.' : 'Four sheets. The first leaf.', steps: octagon(0.24) })),
+      { color: '#2f7a3a', back: '#e4efd9', intro: 'Now the stem.', steps: stem(0.1) },
+    ],
+    join: [
+      { place: 0, at: [2.28, 0.55], text: 'Put the first leaf at the top of the stem.' },
+      { place: 1, at: [1.73, -0.02], text: 'Put the second leaf to the left.' },
+      { place: 2, at: [2.83, -0.02], text: 'And the third leaf to the right.' },
     ],
   }),
 ];

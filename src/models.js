@@ -192,7 +192,35 @@ MODELS.push(
     steps: crane.steps.slice(0, 10) },
 );
 
+// The flapping bird: the crane before its wings come down. Pull the tail and the wings flap.
+MODELS.push({ id: 'flappingbird', name: 'Flapping bird', blurb: 'The crane with its wings up. Pull its tail and the wings flap.', level: 3,
+  color: '#7fb0d8', back: '#2f6ea5', pattern: 'plain', paperSide: 'back', duo: true, paper: crane.paper,
+  steps: [...crane.steps.slice(0, 18), { pose: { x: 90, z: -30 }, text: 'Stand it up. Hold the neck, pull the tail gently, and the wings flap.' }] });
+
 MODELS.push(...MORE, ...TRAD1, ...MULTI);
+
+// From the waterbomb base: the butterfly. Front flaps up, turn over, top point down past the edge.
+const wbSteps = MODELS.find((m) => m.id === 'waterbomb').steps;
+const wbUp = [
+  { rotate: 180, text: 'Turn it so the point is at the top.' },
+  { fold: 'valley', from: [-0.5, 0], to: [0, 0.5], sel: { top: 2, at: [-0.3, 0.06] }, text: 'Fold the bottom corner of the front left flap up to the top point.' },
+  { fold: 'valley', from: [0.5, 0], to: [0, 0.5], sel: { top: 2, at: [0.3, 0.06] }, text: 'And the front right flap. The front is a diamond now.' },
+];
+MODELS.push(
+  { id: 'wbbutterfly', name: 'Waterbomb butterfly', blurb: 'A classic from the waterbomb base. Wide wings and a pointed body.', level: 3,
+    color: '#e86b4f', back: '#f7e4d6', pattern: 'plain', paper: { start: 'front' },
+    steps: [...wbSteps, ...wbUp,
+      { turn: true, text: 'Turn it over.' },
+      { fold: 'valley', from: [0, 0.5], to: [0, -0.16], text: 'Fold the top point down so it sticks out past the bottom edge. The wings spread.' },
+      { fold: 'valley', from: [0, -0.16], to: [0, 0.06], sel: { flap: [0.02, -0.12] }, text: 'Fold the tip back up over the edge. That locks the body.' },
+    ] },
+  { id: 'balloonbase', name: 'Balloon base', base: true, blurb: 'The waterbomb base with all four flaps folded up. A diamond with pockets.', level: 2,
+    color: '#d9435e', back: '#f8e6e6', pattern: 'plain', paper: { start: 'front' },
+    steps: [...wbSteps, ...wbUp, { turn: true, text: 'Turn it over.' },
+      { fold: 'valley', from: [-0.5, 0], to: [0, 0.5], sel: { top: 2, at: [-0.3, 0.06] }, text: 'Fold this front left flap up to the top too.' },
+      { fold: 'valley', from: [0.5, 0], to: [0, 0.5], sel: { top: 2, at: [0.3, 0.06] }, text: 'And the right one. That is the balloon base.' },
+    ] },
+);
 
 export function getModel(id) { return MODELS.find((m) => m.id === id); }
 
