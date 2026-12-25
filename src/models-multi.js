@@ -6,6 +6,7 @@ const nb = Math.hypot(r2 - 1, 1);
 
 // sheet centres for n diamonds side by side (they must not overlap)
 const XS = [[0], [-0.76, 0.76], [-1.52, 0, 1.52], [-2.28, -0.76, 0.76, 2.28], [-3.04, -1.52, 0, 1.52, 3.04]];
+const ring = (n, k, r, deg0 = 90) => { const t = ((deg0 + (360 * k) / n) * Math.PI) / 180; return { at: [r * Math.cos(t), r * Math.sin(t)], rot: deg0 + (360 * k) / n + 90 - 180 }; };
 
 // Move a piece's step onto sheet k (centred at dx, dy) and pick that sheet.
 function onSheet(st, k, dx, dy) {
@@ -139,6 +140,23 @@ const pigHead = () => [
   { fold: 'valley', from: [0, -a], to: [0.36, 0.02], sel: { top: 2, at: [0.04, -0.63] }, text: 'And the right ear.' },
   { fold: 'valley', from: [0, -a], to: [0, -0.3], sel: { top: 1, at: [0, -0.66] }, text: 'Fold the front layer of the bottom point up. The snout.' },
   { fold: 'mountain', from: [0, -a], to: [0, -0.45], sel: { bottom: 1, at: [0.03, -0.66] }, text: 'Fold the last point behind.' },
+];
+
+// a thin stick: fold the square in half three times the same way (it ends up at x 0.375..0.5)
+const stick = (short) => [
+  { fold: 'valley', from: [-0.5, 0], to: [0.5, 0], text: 'Fold the left edge to the right edge.' },
+  { fold: 'valley', from: [0, 0], to: [0.5, 0], text: 'Fold it in half again the same way.' },
+  { fold: 'valley', from: [0.25, 0], to: [0.5, 0], text: 'And once more. A thin stick.' },
+  ...(short ? [{ fold: 'valley', from: [0.44, 0.5], to: [0.44, -0.5], text: 'Fold it in half, top to bottom. Short and thick.' }] : []),
+];
+// a small round piece: fold the square in half twice, then round its corners (heads, small fruit)
+const smallRound = (pre = '') => [
+  { fold: 'valley', from: [0, 0.5], to: [0, -0.5], text: `${pre}Fold the top edge down to the bottom edge.`.trim() },
+  { fold: 'valley', from: [-0.5, 0], to: [0.5, 0], text: 'Fold it in half side to side. A small square.' },
+  { fold: 'mountain', from: [0.5, 0], to: [0.38, -0.12], text: 'Fold a corner behind.' },
+  { fold: 'mountain', from: [0.5, -0.5], to: [0.38, -0.38], text: 'And the next.' },
+  { fold: 'mountain', from: [0, 0], to: [0.12, -0.12], text: 'And the next.' },
+  { fold: 'mountain', from: [0, -0.5], to: [0.12, -0.38], text: 'And the last. Now it is round.' },
 ];
 
 export const MULTI = [
@@ -613,5 +631,145 @@ export const MULTI = [
       { color: '#6b4a2e', back: '#d9c3a3', intro: 'Now the handle.', steps: stem(0.1) },
     ],
     join: [{ place: 1, at: [-0.76, -0.2], under: true, text: 'Slide the handle under the canopy.' }],
+  }),
+  multi({
+    id: 'sheep', name: 'Sheep', blurb: 'A woolly round body and a dark face. Two sheets.', level: 1,
+    pieces: [
+      { color: '#f4f2ec', back: '#fbfaf6', intro: 'Two sheets. The woolly body first.', steps: octagon(0.2) },
+      { color: '#2e2a2a', back: '#5a524e', intro: 'Now the face.', steps: foxHead() },
+    ],
+    join: [{ place: 1, at: [-1.2, 0.3], text: 'Put the face on the side of the body.' }],
+  }),
+  multi({
+    id: 'car', name: 'Car', blurb: 'A long body with a round roof. Two sheets.', level: 1, xs: [-0.76, 0.66],
+    pieces: [
+      { color: '#e8eef5', back: '#3a7bc8', intro: 'Two sheets. The roof first.', steps: dome() },
+      { color: '#3a7bc8', back: '#dfe9f4', rot: 0, intro: 'Now the body.', steps: [
+        { fold: 'valley', from: [0, 0.5], to: [0, -0.5], text: 'Fold the top edge down to the bottom edge.' },
+        { fold: 'mountain', from: [-0.5, -0.5], to: [-0.4, -0.4], text: 'Fold the bottom left corner behind.' },
+        { fold: 'mountain', from: [0.5, -0.5], to: [0.4, -0.4], text: 'And the bottom right corner.' },
+      ] },
+    ],
+    join: [{ place: 0, at: [0.66, -0.02], under: true, text: 'Slide the roof behind the body. Vroom.' }],
+    face: { eyes: [[0.36, -0.5], [0.96, -0.5]] },
+  }),
+  multi({
+    id: 'bee', name: 'Bee', blurb: 'A round striped body and two wings. Three sheets.', level: 2, pattern: 'stripes',
+    pieces: [
+      { color: '#fbf1cf', back: '#f2c230', intro: 'Three sheets. The body first.', steps: octagon(0.26) },
+      { color: '#eef4f8', back: '#cfe0ea', intro: 'A wing.', steps: kite(false) },
+      { color: '#eef4f8', back: '#cfe0ea', intro: 'The other wing.', steps: kite(false) },
+    ],
+    join: [
+      { place: 1, at: [-1.85, 0.55], rot: 210, under: true, text: 'Tuck the first wing behind the body, pointing up and out.' },
+      { place: 2, at: [-1.19, 0.55], rot: 150, under: true, text: 'And the second wing. Buzz.' },
+    ],
+    face: { eyes: [[-1.64, 0.02], [-1.4, 0.02]], nose: [-1.52, -0.12] },
+  }),
+  multi({
+    id: 'dragonfly', name: 'Dragonfly', blurb: 'A long body and two pairs of wings. Three sheets.', level: 2,
+    pieces: [
+      { color: '#2f8f8a', back: '#d6efed', intro: 'Three sheets. The body first.', steps: stem(0.4) },
+      { color: '#eef6f8', back: '#cfe7ee', rot: 0, intro: 'The front wings: a long strip.', steps: strip(false).slice(0, 2) },
+      { color: '#eef6f8', back: '#cfe7ee', rot: 0, intro: 'The back wings: another strip.', steps: strip(false).slice(0, 2) },
+    ],
+    join: [
+      { place: 1, at: [-1.52, 0.3], rot: 95, under: true, text: 'Lay the front wings across the top of the body.' },
+      { place: 2, at: [-1.52, 0.08], rot: 80, under: true, text: 'And the back wings just below.' },
+    ],
+  }),
+  multi({
+    id: 'spider', name: 'Spider', blurb: 'A round body and eight thin legs. Five sheets.', level: 2, xs: [-2.6, -1.4, -0.3, 0.8, 1.9],
+    pieces: [
+      { color: '#2a262c', back: '#2a262c', rot: 0, intro: 'Five sheets. The body first.', steps: smallRound() },
+      ...[0, 1, 2, 3].map((k) => ({ color: '#2a262c', back: '#3a353c', rot: 0, intro: k ? 'Another pair of legs.' : 'Now the legs: a thin stick for each pair.', steps: stick() })),
+    ],
+    join: [
+      { place: 1, at: [-2.35, -0.13], rot: 65, under: true, text: 'Slide the first pair of legs under the body.' },
+      { place: 2, at: [-2.35, -0.2], rot: 82, under: true, text: 'And the next.' },
+      { place: 3, at: [-2.35, -0.28], rot: 98, under: true, text: 'And the next.' },
+      { place: 4, at: [-2.35, -0.35], rot: 115, under: true, text: 'And the last pair. Eight legs.' },
+    ],
+  }),
+  multi({
+    id: 'jellyfish', name: 'Jellyfish', blurb: 'A round bell and two long tentacles. Three sheets.', level: 1,
+    pieces: [
+      { color: '#c99ad9', back: '#f2e6f6', intro: 'Three sheets. The bell first.', steps: dome() },
+      { color: '#dcbde6', back: '#f2e6f6', intro: 'A tentacle.', steps: stem(0.3) },
+      { color: '#dcbde6', back: '#f2e6f6', intro: 'The other tentacle.', steps: stem(0.3) },
+    ],
+    join: [
+      { place: 1, at: [-1.7, -0.55], rot: 8, under: true, text: 'Hang the first tentacle under the bell.' },
+      { place: 2, at: [-1.34, -0.55], rot: -8, under: true, text: 'And the second.' },
+    ],
+  }),
+  multi({
+    id: 'starfish', name: 'Starfish', blurb: 'Five kites put together into a five-arm star. Five sheets.', level: 2,
+    pieces: [0, 1, 2, 3, 4].map((k) => ({ color: ['#e8754a', '#e06a3f'][k % 2], back: '#f8e4d8', intro: k ? 'The next arm the same way.' : 'Five sheets, one for each arm.', steps: kite(false) })),
+    join: [0, 1, 2, 3, 4].map((k) => ({ place: k, ...ring(5, k, 0.55), text: ['Set the first arm pointing up.', 'Set the next one around the middle.', 'And the next.', 'And the next.', 'And the last arm. A starfish.'][k] })),
+  }),
+  multi({
+    id: 'daisy', name: 'Daisy', blurb: 'Four petals and a round middle. Five sheets.', level: 2,
+    pieces: [
+      ...[0, 1, 2, 3].map((k) => ({ color: '#f7f6f0', back: '#e9e6d8', intro: k ? 'The next petal the same way.' : 'Five sheets. Four petals first.', steps: kite(false) })),
+      { color: '#fbefcf', back: '#f2b630', intro: 'Now the middle.', steps: octagon(0.3) },
+    ],
+    join: [
+      ...[0, 1, 2, 3].map((k) => ({ place: k, ...ring(4, k, 0.62), text: k ? 'And the next petal.' : 'Set the first petal pointing up.' })),
+      { place: 4, at: [0, 0], text: 'Put the middle on top.' },
+    ],
+  }),
+  multi({
+    id: 'candle', name: 'Candle', blurb: 'A white candle and a flame. Two sheets.', level: 1, xs: [-0.6, 0.76],
+    pieces: [
+      { color: '#f6f3ec', back: '#e9e2d2', rot: 0, intro: 'Two sheets. The candle first.', steps: [
+        { fold: 'valley', from: [-0.5, 0], to: [0.5, 0], text: 'Fold the left edge to the right edge.' },
+        { fold: 'mountain', from: [0.25, 0.5], to: [0.25, 0.4], text: 'Fold the top edge behind a little.' },
+      ] },
+      { color: '#f6b733', back: '#e8742f', intro: 'Now the flame.', steps: stem(-0.3) },
+    ],
+    join: [{ place: 1, at: [-0.35, 0.72], rot: 180, under: true, text: 'Set the flame on top of the candle.' }],
+  }),
+  multi({
+    id: 'pear', name: 'Pear', blurb: 'A big round bottom, a small top and a stalk. Three sheets.', level: 1,
+    pieces: [
+      { color: '#f2f2dc', back: '#a9c34a', intro: 'Three sheets. The bottom of the pear.', steps: octagon(0.2) },
+      { color: '#b4cc55', back: '#a9c34a', rot: 0, intro: 'The top, small and round.', steps: smallRound() },
+      { color: '#6b4a2e', back: '#5a3d26', rot: 0, intro: 'And the stalk.', steps: stick(true) },
+    ],
+    join: [
+      { place: 1, at: [-1.52, 0.62], under: true, text: 'Tuck the top behind the bottom.' },
+      { place: 2, at: [-1.48, 0.95], rot: -10, under: true, text: 'Tuck the stalk behind the top.' },
+    ],
+  }),
+  multi({
+    id: 'grapes', name: 'Grapes', blurb: 'A bunch of four grapes and a leaf. Five sheets.', level: 2,
+    pieces: [
+      ...[0, 1, 2, 3].map((k) => ({ color: '#ede3f2', back: ['#6b3f8f', '#7a4a9e'][k % 2], intro: k ? 'The next grape the same way.' : 'Five sheets. Round off four grapes.', steps: octagon(0.3) })),
+      { color: '#4f9a3f', back: '#e3efd9', intro: 'Now the leaf.', steps: kite(false) },
+    ],
+    join: [
+      { place: 0, at: [2.75, 0.2], text: 'Set the first grape at the top left.' },
+      { place: 1, at: [3.35, 0.2], text: 'And one next to it.' },
+      { place: 2, at: [3.05, -0.32], text: 'One under them.' },
+      { place: 4, at: [3.05, 0.85], rot: 160, under: true, text: 'Tuck the leaf behind the top.' },
+      { place: 3, at: [3.05, -0.8], under: true, text: 'And the last grape at the bottom.' },
+    ],
+  }),
+  multi({
+    id: 'cloud', name: 'Cloud', blurb: 'Three round puffs side by side. Three sheets.', level: 1,
+    pieces: [0, 1, 2].map((k) => ({ color: '#dfe8f2', back: ['#f8fafc', '#ffffff', '#f8fafc'][k], intro: k ? 'The next puff the same way.' : 'Three sheets. Round off the first puff.', steps: octagon(0.24) })),
+    join: [
+      { place: 1, at: [-0.75, 0.3], text: 'Set the big middle puff above and between.' },
+      { place: 2, at: [0, 0], under: true, text: 'Tuck the last puff behind, on the right.' },
+    ],
+  }),
+  multi({
+    id: 'roundtree', name: 'Round tree', blurb: 'A round green top on a trunk. Two sheets.', level: 1, xs: [-0.76, 0.66],
+    pieces: [
+      { color: '#e4efd9', back: '#4c9a4a', intro: 'Two sheets. The leafy top first.', steps: octagon(0.2) },
+      { color: '#7a5233', back: '#d9c3a3', rot: 0, intro: 'Now the trunk.', steps: strip(false).slice(0, 2) },
+    ],
+    join: [{ place: 1, at: [-0.76, -0.75], under: true, text: 'Slide the trunk under the leaves.' }],
   }),
 ];
