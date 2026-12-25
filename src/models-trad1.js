@@ -254,4 +254,36 @@ export const TRAD1 = [
     ],
     face: { eyes: [[-0.05, 0.02], [0.05, 0.02]] },
   },
+  {
+    id: 'seal', name: 'Seal', blurb: 'A seal lying down with its head up and its tail flipped.', level: 2,
+    color: '#5d6670', back: '#9aa3ad', pattern: 'plain', paper: { rot: 45, start: 'back' },
+    steps: [
+      ...kiteHalf('head'),
+      neck(-0.42, 'Inside reverse fold the very end of the narrow point. That is the head, held up.'),
+      { reverse: 'outside', line: [[0, 0.4], [1, 1.4]], move: [0.01, 0.64], sel: { flap: [0.01, 0.64] }, text: 'Outside reverse fold the wide end. Those are the back flippers.' },
+      { rotate: 90, text: 'Turn it on its side.' },
+      { pose: { x: 90, z: -20 }, text: 'Stand it up. Arf.' },
+    ],
+  },
+  {
+    id: 'leaf', name: 'Leaf', blurb: 'A leaf with a midrib and a little stalk.', level: 1,
+    color: '#4f9a3f', back: '#cfe3c0', pattern: 'plain', paper: { rot: 45, start: 'front' },
+    steps: [
+      { fold: 'valley', from: [-a, 0], to: [a, 0], unfold: true, text: 'Fold in half side to side and open it. The crease is the midrib.' },
+      { fold: 'mountain', from: [-a, 0], to: [-0.3, 0.1], text: 'Fold the left corner behind, a little slanted.' },
+      { fold: 'mountain', from: [a, 0], to: [0.3, -0.1], text: 'Fold the right corner behind, slanted the other way.' },
+      { fold: 'valley', from: [0, -a], to: [0.12, -0.5], text: 'Fold the bottom tip up to one side. That is the stalk.' },
+    ],
+  },
+  {
+    id: 'pencil', name: 'Pencil', blurb: 'A pointed pencil with an eraser at the end.', level: 1,
+    color: '#f2c230', back: '#e9a0a6', pattern: 'plain', paper: { w: 0.70711, h: 1, start: 'front' },
+    steps: [
+      { fold: 'valley', from: [0, -0.5], to: [0, -0.4], text: 'Fold up a thin strip at the bottom. The pink is the eraser.' },
+      { fold: 'mountain', line: [[-0.12, -1], [-0.12, 1]], move: [-0.3, 0], text: 'Fold the left side behind.' },
+      { fold: 'mountain', line: [[0.12, -1], [0.12, 1]], move: [0.3, 0], text: 'And the right side. A long thin pencil.' },
+      { fold: 'valley', line: [[-0.12, 0.3], [0, 0.5]], move: [-0.11, 0.49], text: 'Fold the top left corner in.' },
+      { fold: 'valley', line: [[0.12, 0.3], [0, 0.5]], move: [0.11, 0.49], text: 'And the top right corner. Sharpened.' },
+    ],
+  },
 ];

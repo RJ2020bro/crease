@@ -159,6 +159,40 @@ const smallRound = (pre = '') => [
   { fold: 'mountain', from: [0, -0.5], to: [0.12, -0.38], text: 'And the last. Now it is round.' },
 ];
 
+// a long band: fold the square in half top to bottom twice (it ends up at y -0.5..-0.25)
+const band = () => [
+  { fold: 'valley', from: [0, 0.5], to: [0, -0.5], text: 'Fold the top edge down to the bottom edge.' },
+  { fold: 'valley', from: [0, 0], to: [0, -0.5], text: 'And again. A long band.' },
+];
+const halfSquare = () => [
+  { fold: 'valley', from: [0, 0.5], to: [0, -0.5], text: 'Fold the top edge down to the bottom edge.' },
+  { fold: 'valley', from: [-0.5, 0], to: [0.5, 0], text: 'Fold it in half side to side. A small square.' },
+];
+const triDown = (text = 'Fold the top corner down to the bottom corner.') => [{ fold: 'valley', from: [0, a], to: [0, -a], text }];
+const heartSteps = () => [
+  { fold: 'valley', from: [-a, 0], to: [a, 0], unfold: true, text: 'Fold in half side to side and open it.' },
+  { fold: 'valley', from: [0, a], to: [0, 0], text: 'Fold the top corner down to the middle.' },
+  { fold: 'valley', from: [0, -a], to: [0, a / 2], text: 'Fold the bottom corner up to the top edge.' },
+  { fold: 'valley', line: [[0, -a / 4], [1, 1 - a / 4]], move: [0.5, -0.2], text: 'Fold the lower right edge up along the center crease.' },
+  { fold: 'valley', line: [[0, -a / 4], [-1, 1 - a / 4]], move: [-0.5, -0.2], text: 'And the lower left edge.' },
+  { fold: 'mountain', from: [0, 0.56], to: [0, 0.4], text: 'Fold the two top points behind. A heart.' },
+];
+const penguinSteps = (pre = '') => [
+  { fold: 'valley', from: [-a, 0], to: [a, 0], unfold: true, text: `${pre}Fold in half side to side and open it.`.trim() },
+  { fold: 'valley', from: [0, -a], to: [0, 0.1], text: 'Fold the bottom corner up past the middle. The white is the tummy.' },
+  { fold: 'mountain', line: [[-0.25, -1], [-0.25, 1]], move: [-0.5, 0], text: 'Fold the left side behind.' },
+  { fold: 'mountain', line: [[0.25, -1], [0.25, 1]], move: [0.5, 0], text: 'And the right side.' },
+  { fold: 'mountain', from: [0, a], to: [0, 0.42], text: 'Fold the top point behind for the head.' },
+];
+const ladybugSteps = () => [
+  { fold: 'valley', from: [0, -a], to: [0, a], text: 'Black side up. Fold the bottom corner up to the top corner.' },
+  { fold: 'valley', from: [-a, 0], to: [0, a], text: 'Fold the left corner up to the top point.' },
+  { fold: 'valley', from: [a, 0], to: [0, a], text: 'And the right corner.' },
+  { fold: 'valley', from: [0, a], to: [-0.14, -0.08], sel: { top: 2, at: [-0.04, 0.6] }, text: 'Fold the left flap down and out a little. A wing.' },
+  { fold: 'valley', from: [0, a], to: [0.14, -0.08], sel: { top: 2, at: [0.04, 0.6] }, text: 'And the right wing.' },
+  { fold: 'mountain', from: [0, a], to: [0, 0.46], text: 'Fold the top point behind for the head.' },
+];
+
 export const MULTI = [
   multi({
     id: 'foxbody', name: 'Sitting fox', blurb: 'The fox face on a body with a bushy tail. Two sheets.', level: 2,
@@ -771,5 +805,210 @@ export const MULTI = [
       { color: '#7a5233', back: '#d9c3a3', rot: 0, intro: 'Now the trunk.', steps: strip(false).slice(0, 2) },
     ],
     join: [{ place: 1, at: [-0.76, -0.75], under: true, text: 'Slide the trunk under the leaves.' }],
+  }),
+  multi({
+    id: 'train', name: 'Train', blurb: 'An engine with a cab and a chimney. Three sheets.', level: 2, xs: [-1.2, 0, 1.1],
+    pieces: [
+      { color: '#cf3b33', back: '#f3dcd8', rot: 0, intro: 'Three sheets. The engine first.', steps: [{ fold: 'valley', from: [0, 0.5], to: [0, -0.5], text: 'Fold the top edge down to the bottom edge.' }] },
+      { color: '#2f5f9a', back: '#dde7f3', rot: 0, intro: 'Now the cab.', steps: halfSquare() },
+      { color: '#3a3334', back: '#5a5254', rot: 0, intro: 'And the chimney.', steps: stick(true) },
+    ],
+    join: [
+      { place: 1, at: [-0.95, 0.25], text: 'Set the cab on the back of the engine.' },
+      { place: 2, at: [-1.5, 0.2], under: true, text: 'Tuck the chimney behind the front. Choo choo.' },
+    ],
+    face: { eyes: [[-1.5, -0.5], [-1.2, -0.5], [-0.9, -0.5]] },
+  }),
+  multi({
+    id: 'toyplane', name: 'Toy airplane', blurb: 'A body, wide wings and a tail, seen from above. Three sheets.', level: 2, xs: [-1.2, 0, 1.1],
+    pieces: [
+      { color: '#e9e4da', back: '#cfc7b8', rot: 0, intro: 'Three sheets. The body: a thin stick.', steps: stick() },
+      { color: '#d9483b', back: '#f3dcd8', rot: 0, intro: 'Now the wings.', steps: strip(false).slice(0, 2) },
+      { color: '#d9483b', back: '#f3dcd8', rot: 0, intro: 'And the tail.', steps: stick(true) },
+    ],
+    join: [
+      { place: 1, at: [-0.76, 0.18], rot: 90, text: 'Lay the wings across the body, near the front.' },
+      { place: 2, at: [-0.76, -0.4], rot: 90, text: 'And the tail across the back.' },
+    ],
+  }),
+  multi({
+    id: 'kitetoy', name: 'Kite', blurb: 'A kite with a long tail, ready for a windy day. Two sheets.', level: 1, xs: [-0.76, 0.66],
+    pieces: [
+      { color: '#e8a33a', back: '#3b7fc0', intro: 'Two sheets. The kite first.', steps: kite(true) },
+      { color: '#d9483b', back: '#f3dcd8', rot: 0, intro: 'Now the tail.', steps: stick() },
+    ],
+    join: [{ place: 1, at: [-0.76, -1.0], rot: 15, under: true, text: 'Hang the tail from the bottom of the kite.' }],
+  }),
+  multi({
+    id: 'crown', name: 'Crown', blurb: 'Three points on a wide band. Four sheets.', level: 2,
+    pieces: [
+      ...[0, 1, 2].map((k) => ({ color: '#e9b934', back: '#f7e9bf', intro: k ? 'The next point the same way.' : 'Four sheets. Three points first.', steps: triUp() })),
+      { color: '#d9a52a', back: '#f7e9bf', intro: 'Now the band.', steps: hull() },
+    ],
+    join: [
+      { place: 0, at: [1.8, 0.62], text: 'Set the first point on the left.' },
+      { place: 1, at: [2.28, 0.7], under: true, text: 'Tuck the middle point behind, a little higher.' },
+      { place: 2, at: [2.76, 0.62], text: 'Set the last point on the right.' },
+      { place: 3, at: [2.28, 0.2], text: 'Lay the band across the bottom. Fit for a king.' },
+    ],
+  }),
+  multi({
+    id: 'bowtie', name: 'Bow tie', blurb: 'Two wings and a knot. Three sheets.', level: 1,
+    pieces: [
+      { color: '#2f3a6b', back: '#dfe3f0', intro: 'Three sheets. The left side.', steps: [{ fold: 'valley', from: [-a, 0], to: [a, 0], text: 'Fold the left corner over to the right corner.' }] },
+      { color: '#2f3a6b', back: '#dfe3f0', intro: 'The right side.', steps: [{ fold: 'valley', from: [a, 0], to: [-a, 0], text: 'Fold the right corner over to the left corner.' }] },
+      { color: '#3b4a85', back: '#dfe3f0', rot: 0, intro: 'And the knot.', steps: halfSquare() },
+    ],
+    join: [
+      { place: 0, at: [-0.3, 0], text: 'Set the two sides point to point.' },
+      { place: 2, at: [0, 0], rot: 45, text: 'Put the knot in the middle.' },
+    ],
+  }),
+  multi({
+    id: 'mountain', name: 'Snowy mountain', blurb: 'A mountain with a white peak. Two sheets.', level: 1,
+    pieces: [
+      { color: '#7d8a99', back: '#d5dde6', intro: 'Two sheets. The mountain first.', steps: triUp() },
+      { color: '#ffffff', back: '#e6edf4', intro: 'Now the snow.', steps: triUp() },
+    ],
+    join: [{ place: 1, at: [-0.76, 0.6], under: true, text: 'Slide the snow behind, higher up. Only the peak shows.' }],
+  }),
+  multi({
+    id: 'lighthouse', name: 'Lighthouse', blurb: 'A striped tower with a light on top. Two sheets.', level: 2, pattern: 'stripes', xs: [-0.76, 0.66],
+    pieces: [
+      { color: '#d9483b', back: '#f6f2ea', intro: 'Two sheets. The tower first.', steps: [...kite(true), { fold: 'mountain', from: [0, a], to: [0, 0.1], text: 'Fold the top point behind.' }, { fold: 'mountain', from: [0, -a], to: [0, -0.4], text: 'And the bottom point.' }] },
+      { color: '#f4c430', back: '#f8e7a8', rot: 0, intro: 'Now the light.', steps: smallRound() },
+    ],
+    join: [{ place: 1, at: [-0.76, 0.5], under: true, text: 'Set the light on top of the tower.' }],
+  }),
+  multi({
+    id: 'watermelon', name: 'Watermelon slice', blurb: 'Red fruit with a green rind and seeds. Two sheets.', level: 1,
+    pieces: [
+      { color: '#e2474b', back: '#f7dede', intro: 'Two sheets. The fruit first.', steps: triDown() },
+      { color: '#4c8f3e', back: '#d9ecd2', intro: 'Now the rind.', steps: hull() },
+    ],
+    join: [{ place: 1, at: [-0.76, 0.0], under: true, text: 'Slide the rind behind the top edge of the fruit.' }],
+    face: { eyes: [[-0.96, -0.18], [-0.56, -0.18], [-0.76, -0.32], [-0.86, -0.08], [-0.66, -0.4]] },
+  }),
+  multi({
+    id: 'pizza', name: 'Pizza slice', blurb: 'A slice with a thick crust and toppings. Two sheets.', level: 1,
+    pieces: [
+      { color: '#f2c14e', back: '#f8e6b8', intro: 'Two sheets. The cheese first.', steps: triDown() },
+      { color: '#b7773a', back: '#e9d0b0', intro: 'Now the crust.', steps: hull() },
+    ],
+    join: [{ place: 1, at: [-0.76, 0.02], under: true, text: 'Slide the crust behind the top edge.' }],
+    face: { eyes: [[-0.98, -0.16], [-0.54, -0.16], [-0.76, -0.36]] },
+  }),
+  multi({
+    id: 'hamburger', name: 'Hamburger', blurb: 'A bun, a patty and a bun. Three sheets.', level: 1, xs: [-1.4, 0, 1.2],
+    pieces: [
+      { color: '#d9a05a', back: '#f3dfbf', intro: 'Three sheets. The top bun.', steps: dome() },
+      { color: '#6b3f26', back: '#a87a5a', rot: 0, intro: 'The patty.', steps: band() },
+      { color: '#d9a05a', back: '#f3dfbf', rot: 0, intro: 'The bottom bun.', steps: band() },
+    ],
+    join: [
+      { place: 1, at: [-1.4, -0.12], under: true, text: 'Slide the patty under the top bun.' },
+      { place: 2, at: [-1.4, -0.32], under: true, text: 'And the bottom bun under that.' },
+    ],
+  }),
+  multi({
+    id: 'bell', name: 'Bell', blurb: 'A golden bell and its clapper. Two sheets.', level: 1, xs: [-0.76, 0.66],
+    pieces: [
+      { color: '#e9b934', back: '#f7e9bf', intro: 'Two sheets. The bell first.', steps: dome() },
+      { color: '#b8862a', back: '#e9d39a', rot: 0, intro: 'Now the clapper.', steps: smallRound() },
+    ],
+    join: [{ place: 1, at: [-0.76, -0.05], under: true, text: 'Hang the clapper under the bell. Ding.' }],
+  }),
+  multi({
+    id: 'acorn', name: 'Acorn', blurb: 'A round nut in a cap. Two sheets.', level: 1,
+    pieces: [
+      { color: '#8a5a33', back: '#d9bf9a', intro: 'Two sheets. The cap first.', steps: dome() },
+      { color: '#f2e3cc', back: '#c4924f', intro: 'Now the nut.', steps: octagon(0.24) },
+    ],
+    join: [{ place: 1, at: [-0.76, -0.35], under: true, text: 'Slide the nut under the cap.' }],
+  }),
+  multi({
+    id: 'chickegg', name: 'Chick in an egg', blurb: 'A chick peeking out of its shell. Two sheets.', level: 1, xs: [-0.76, 0.66],
+    pieces: [
+      { color: '#ece6da', back: '#fbf8f2', intro: 'Two sheets. The egg first.', steps: octagon(0.2) },
+      { color: '#f4c430', back: '#f4c430', rot: 0, intro: 'Now the chick.', steps: smallRound() },
+    ],
+    join: [{ place: 1, at: [-0.76, 0.5], under: true, text: 'Slide the chick behind the top of the egg. Peep.' }],
+    face: { eyes: [[-0.84, 0.62], [-0.68, 0.62]] },
+  }),
+  multi({
+    id: 'twohearts', name: 'Two hearts', blurb: 'Two hearts side by side. Two sheets.', level: 2,
+    pieces: [
+      { color: '#d8344f', back: '#f9e7e7', intro: 'Two sheets. The first heart.', steps: heartSteps() },
+      { color: '#e86a85', back: '#f9e7e7', intro: 'The second heart the same way.', steps: heartSteps() },
+    ],
+    join: [{ place: 1, at: [-0.4, -0.12], rot: -15, under: true, text: 'Tuck the second heart behind the first, tipped a little.' }],
+  }),
+  multi({
+    id: 'ladybugleaf', name: 'Ladybug on a leaf', blurb: 'The ladybug sits on a green leaf. Two sheets.', level: 2,
+    pieces: [
+      { color: '#d23a33', back: '#2a2627', intro: 'Two sheets. The ladybug first.', steps: ladybugSteps() },
+      { color: '#4f9a3f', back: '#d9ecd2', intro: 'Now the leaf.', steps: kite(false) },
+    ],
+    join: [{ place: 1, at: [-0.76, 0.3], rot: 30, under: true, text: 'Slide the leaf under the ladybug.' }],
+  }),
+  multi({
+    id: 'heartballoon', name: 'Heart balloon', blurb: 'A heart on a string. Two sheets.', level: 2, xs: [-0.76, 0.66],
+    pieces: [
+      { color: '#d8344f', back: '#f9e7e7', intro: 'Two sheets. The heart first.', steps: heartSteps() },
+      { color: '#e9e4da', back: '#cfc7b8', rot: 0, intro: 'Now the string.', steps: stick() },
+    ],
+    join: [{ place: 1, at: [-0.76, -0.55], rot: 10, under: true, text: 'Hang the string under the heart.' }],
+  }),
+  multi({
+    id: 'bunnycarrot', name: 'Bunny with a carrot', blurb: 'The sitting rabbit holds a carrot. Three sheets.', level: 2,
+    pieces: [
+      { color: '#f1ece4', back: '#e9a3b0', intro: 'Three sheets. The head first.', steps: rabbitHead() },
+      { color: '#e8e2d8', back: '#e9a3b0', intro: 'Now the body.', steps: body(0.5) },
+      { color: '#e8762b', back: '#f8eadc', intro: 'And the carrot.', steps: stem(0.1) },
+    ],
+    join: [
+      { place: 0, at: [0, 0.75], text: 'Put the head on top of the body.' },
+      { place: 2, at: [-0.15, 0.1], rot: -30, text: 'Lay the carrot across the front. Crunch.' },
+    ],
+    face: { eyes: [[-0.09, 0.66], [0.09, 0.66]], nose: [0, 0.57] },
+  }),
+  multi({
+    id: 'moon', name: 'Crescent moon', blurb: 'A yellow moon with a piece of night sky over it. Two sheets.', level: 1,
+    pieces: [
+      { color: '#fbf3cf', back: '#f2cf4a', intro: 'Two sheets. The moon first.', steps: octagon(0.24) },
+      { color: '#e3e6f2', back: '#25304f', intro: 'Now the night sky.', steps: octagon(0.24) },
+    ],
+    join: [{ place: 1, at: [-0.45, 0.22], text: 'Lay the night over the moon, off to one side. A crescent is left.' }],
+  }),
+  multi({
+    id: 'igloo', name: 'Igloo', blurb: 'A round snow house with a door. Two sheets.', level: 1, xs: [-0.76, 0.66],
+    pieces: [
+      { color: '#e8eef5', back: '#fbfdff', intro: 'Two sheets. The igloo first.', steps: dome() },
+      { color: '#3b5a7a', back: '#3b5a7a', rot: 0, intro: 'Now the door.', steps: smallRound() },
+    ],
+    join: [{ place: 1, at: [-0.76, 0.02], text: 'Set the door at the bottom of the igloo.' }],
+  }),
+  multi({
+    id: 'penguins', name: 'Two penguins', blurb: 'A big penguin and a little one. Two sheets.', level: 1,
+    pieces: [
+      { color: '#f7f5f0', back: '#26282e', intro: 'Two sheets, black side up. The first penguin.', steps: penguinSteps() },
+      { color: '#f7f5f0', back: '#3a3d45', intro: 'The second penguin the same way.', steps: penguinSteps() },
+    ],
+    join: [{ place: 1, at: [-0.3, -0.15], text: 'Stand the second one next to the first, a little in front.' }],
+    face: { eyes: [[-0.84, 0.4], [-0.68, 0.4], [-0.38, 0.25], [-0.22, 0.25]] },
+  }),
+  multi({
+    id: 'bouquet', name: 'Tulip bouquet', blurb: 'Three tulips on one stem. Four sheets.', level: 2,
+    pieces: [
+      { color: '#d9435e', back: '#f8efe6', intro: 'Four sheets. The first tulip.', steps: tulipHead() },
+      { color: '#e8a83c', back: '#f8efe6', intro: 'The second tulip.', steps: tulipHead() },
+      { color: '#b65ac9', back: '#f8efe6', intro: 'The third tulip.', steps: tulipHead() },
+      { color: '#5f9a4e', back: '#e6efd9', intro: 'Now the stem.', steps: stem(-0.13) },
+    ],
+    join: [
+      { place: 1, at: [2.28, 0.42], under: true, text: 'Set the yellow tulip at the top of the stem.' },
+      { place: 0, at: [1.75, 0.18], text: 'The red one to the left.' },
+      { place: 2, at: [2.81, 0.18], text: 'And the purple one to the right. A bouquet.' },
+    ],
   }),
 ];
