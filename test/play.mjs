@@ -2,7 +2,7 @@
 // Run: npx http-server or python3 -m http.server 8123, then `npm test`.
 import { createRequire } from 'module';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
-const url = process.env.URL || 'http://localhost:8123/';
+const url = process.env.URL || 'http://localhost:8123/play.html';
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await (await b.newContext({ ...devices['iPhone 13'] })).newPage();
 const errs = [];

@@ -1,363 +1,162 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crease: fold origami on your screen</title>
+<meta name="description" content="Fold real origami with your finger. Ten lessons from a first valley fold to the crane. Free, no account, works on phones and computers.">
 <meta name="theme-color" content="#f4ede1">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="Fold paper on your screen. Drag the paper along the arrow, one crease at a time, or make and share your own folds.">
-<title>Crease</title>
-<link rel="manifest" href="manifest.json">
+<meta property="og:title" content="Crease: fold origami on your screen">
+<meta property="og:description" content="Drag the paper along the arrow and it folds. Ten lessons, from a first fold to the crane.">
+<meta property="og:image" content="site/img/m-crane.png">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preload" href="fonts/youngserif.woff2" as="font" type="font/woff2" crossorigin>
-<style>
-@font-face { font-family: 'Young Serif'; src: url(fonts/youngserif.woff2) format('woff2'); font-weight: 400; font-display: swap; }
-@font-face { font-family: 'Atkinson'; src: url(fonts/atkinson-400.woff2) format('woff2'); font-weight: 400; font-display: swap; }
-@font-face { font-family: 'Atkinson'; src: url(fonts/atkinson-700.woff2) format('woff2'); font-weight: 700; font-display: swap; }
-:root {
-  --bg: #f4ede1; --bg2: #efe5d5; --card: #fffaf3; --ink: #2b2420; --muted: #75685d; --line: rgba(43,36,32,.12);
-  --accent: #d9553a; --accent-dk: #b8432b; --gold: #e8a73a; --gold-dk: #a86d10; --blue: #3c63b0; --ok: #4b8a5c;
-  --serif: 'Young Serif', 'Iowan Old Style', serif; --sans: 'Atkinson', -apple-system, 'Segoe UI', sans-serif;
-  --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
-  --r: 18px; --shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 10px 30px -12px rgba(70,45,25,.28), 0 2px 6px -2px rgba(70,45,25,.12);
-}
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 17px; line-height: 1.45; }
-body { overflow: hidden; overscroll-behavior: none; }
-button, input, textarea, select { font: inherit; color: inherit; }
-button { border: 0; background: none; cursor: pointer; touch-action: manipulation; padding: 0; }
-.hide { display: none !important; }
-h1, h2, h3 { font-family: var(--serif); font-weight: 400; letter-spacing: -.01em; margin: 0; }
-
-/* desk behind the 3D view */
-#desk { position: fixed; inset: 0; background:
-  radial-gradient(120% 80% at 50% 35%, #fbf6ee 0%, #f2e9dc 55%, #e8dccb 100%); }
-#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
-
-/* loader */
-#loader { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: var(--bg); transition: opacity .5s, visibility .5s; }
-#loader.out { opacity: 0; visibility: hidden; }
-.fold-ani { width: 92px; height: 92px; perspective: 400px; position: relative; margin: 0 auto 22px; }
-.fold-ani i { position: absolute; inset: 0; background: var(--accent); clip-path: polygon(0 0, 100% 0, 100% 100%); border-radius: 4px; }
-.fold-ani i:first-child { background: #e9a08f; clip-path: polygon(0 0, 0 100%, 100% 100%); }
-.fold-ani i:last-child { transform-origin: 50% 50%; animation: flap 1.6s cubic-bezier(.6,0,.3,1) infinite; background: linear-gradient(135deg, #e06347, var(--accent)); }
-@keyframes flap { 0%, 15% { transform: rotate3d(1, -1, 0, 0deg); } 50%, 65% { transform: rotate3d(1, -1, 0, 180deg); filter: brightness(1.15); } 100% { transform: rotate3d(1, -1, 0, 360deg); } }
-.wordmark { font-family: var(--serif); font-weight: 400; font-size: 34px; letter-spacing: -.02em; text-align: center; }
-.wordmark b { color: var(--accent); font-weight: 400; }
-#loader p { color: var(--muted); font-size: 15px; text-align: center; margin: 4px 0 0; }
-
-/* home */
-#home { position: fixed; inset: 0; z-index: 10; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--bg); }
-.wrap { max-width: 1060px; margin: 0 auto; padding: calc(var(--sat) + 14px) 20px calc(var(--sab) + 40px); }
-.topline { display: flex; align-items: center; justify-content: space-between; height: 48px; }
-.brand { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-weight: 400; font-size: 24px; letter-spacing: -.02em; }
-.brand svg { width: 30px; height: 30px; }
-.iconbtn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); }
-.iconbtn:active { background: rgba(0,0,0,.06); }
-.iconbtn svg { width: 22px; height: 22px; }
-.hero { padding: 26px 0 22px; display: grid; gap: 14px; }
-.hero h1 { font-size: clamp(34px, 8.5vw, 58px); line-height: 1.02; max-width: 13ch; }
-.hero h1 em { font-style: italic; color: var(--accent); }
-.hero p { margin: 0; color: var(--muted); max-width: 40ch; font-size: 18px; }
-.cta { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 54px; padding: 0 26px; border-radius: 999px; background: var(--ink); color: #fff8ef; font-weight: 700; font-size: 17px; box-shadow: 0 8px 20px -10px rgba(43,36,32,.6); transition: transform .12s; }
-.cta:active { transform: scale(.97); }
-.cta.alt { background: var(--accent); }
-.cta.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
-.hero .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
-.hero { position: relative; }
-.hero-art { display: none; }
-@media (min-width: 820px) {
-  .hero { min-height: 330px; padding-right: 46%; }
-  .hero-art { display: block; position: absolute; right: 0; top: 10px; width: 44%; height: 330px; }
-  .hero-art img { position: absolute; height: 58%; width: auto; aspect-ratio: 1; object-fit: cover; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); }
-  .hero-art img:nth-child(1) { left: 2%; top: 30px; transform: rotate(-6deg); background: #dbe3f0; }
-  .hero-art img:nth-child(2) { right: 0; top: 0; transform: rotate(5deg); background: #f3e0d4; }
-  .hero-art img:nth-child(3) { left: 24%; top: 128px; transform: rotate(-1deg); background: #d6e8e4; z-index: 1; }
-}
-.sec { margin-top: 34px; }
-.sec-h { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14px; }
-.sec-h h2 { font-size: 26px; }
-.sec-h span { color: var(--muted); font-size: 15px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
-@media (max-width: 360px) { .grid { grid-template-columns: 1fr 1fr; gap: 10px; } .card h3 { font-size: 17px; } .card .txt { padding: 10px 11px 12px; } .card .meta { font-size: 13px; } }
-@media (min-width: 700px) { .grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; } }
-.card { position: relative; text-align: left; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; display: flex; flex-direction: column; transition: transform .15s; }
-.card:active { transform: scale(.98); }
-@media (hover: hover) { .card:hover { transform: translateY(-2px); } }
-.card .pic { aspect-ratio: 1 / .82; display: grid; place-items: center; background: var(--tint, #efe6d8); }
-.card .pic img { width: 100%; height: 100%; object-fit: cover; }
-.card .txt { padding: 12px 14px 14px; display: grid; gap: 3px; }
-.card h3 { font-size: 19px; line-height: 1.15; }
-.card .meta { color: var(--muted); font-size: 14px; display: flex; gap: 8px; align-items: center; }
-.lessons { display: grid; gap: 10px; position: relative; }
-@media (min-width: 900px) { .lessons { grid-template-columns: 1fr 1fr; } }
-.lesson { display: grid; grid-template-columns: 40px 1fr 76px; gap: 14px; align-items: center; text-align: left; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 12px 12px 12px 14px; transition: transform .15s; }
-.lesson:active { transform: scale(.98); }
-.lesson .num { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 17px; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--line); }
-.lesson .num svg { width: 20px; height: 20px; }
-.lesson.done .num { background: var(--ok); color: #fff; box-shadow: none; }
-.lesson.now .num { background: var(--accent); color: #fff; box-shadow: 0 0 0 5px rgba(217,85,58,.16); }
-.lesson .lt { display: grid; gap: 2px; min-width: 0; }
-.lesson .lt b { font-family: var(--serif); font-size: 19px; font-weight: 400; line-height: 1.15; }
-.lesson .lt small { color: var(--muted); font-size: 14px; line-height: 1.3; }
-.lesson .lt em { font-style: normal; font-size: 13px; font-weight: 700; color: var(--accent-dk); margin-top: 2px; }
-.lesson .lp { width: 76px; height: 64px; border-radius: 12px; overflow: hidden; background: var(--tint, #efe6d8); }
-.lesson .lp img { width: 100%; height: 100%; object-fit: cover; }
-@media (max-width: 360px) { .lesson { grid-template-columns: 32px 1fr 58px; gap: 10px; padding: 11px 10px 11px 11px; } .lesson .num { width: 32px; height: 32px; font-size: 15px; } .lesson .lp { width: 58px; height: 54px; } .lesson .lt b { font-size: 18px; } }
-.movetag { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; margin: 10px 0 -2px; padding: 8px 12px; border-radius: 12px; background: #fbeee6; font-size: 14px; color: var(--ink); }
-.movetag b { color: var(--accent-dk); font-size: 13px; letter-spacing: .02em; text-transform: uppercase; }
-.dots { display: inline-flex; gap: 3px; }
-.dots i { width: 7px; height: 7px; border-radius: 2px; background: var(--line); transform: rotate(45deg); }
-.dots i.on { background: var(--ink); }
-.badge { position: absolute; top: 10px; right: 10px; background: var(--card); color: var(--ok); font-size: 13px; font-weight: 700; padding: 4px 9px; border-radius: 999px; box-shadow: 0 2px 8px -2px rgba(0,0,0,.2); }
-.make { display: grid; grid-template-columns: 1fr; gap: 14px; }
-@media (min-width: 700px) { .make { grid-template-columns: 1fr 1fr; } }
-.tile { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 18px; display: grid; grid-template-columns: 56px 1fr; gap: 14px; align-items: center; text-align: left; }
-.tile .ic { width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; background: var(--bg2); }
-.tile .ic svg { width: 28px; height: 28px; }
-.tile h3 { font-size: 19px; }
-.tile p { margin: 2px 0 0; color: var(--muted); font-size: 15px; }
-.mine { display: grid; gap: 8px; margin-top: 14px; }
-.mine-row { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 14px; padding: 10px 10px 10px 14px; box-shadow: var(--shadow); }
-.mine-row .sw { width: 28px; height: 28px; border-radius: 6px; transform: rotate(45deg) scale(.8); flex: none; }
-.mine-row b { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mine-row button { height: 38px; padding: 0 12px; border-radius: 10px; font-size: 15px; font-weight: 700; color: var(--ink); background: var(--bg2); }
-footer { margin-top: 44px; color: var(--muted); font-size: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-
-/* fold + studio screens */
-.bar { position: fixed; left: 0; right: 0; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: calc(var(--sat) + 8px) 10px 8px; pointer-events: none; }
-.bar > * { pointer-events: auto; }
-.bar .title { flex: 1; text-align: center; font-family: var(--serif); font-weight: 600; font-size: 20px; pointer-events: none; }
-.round { width: 46px; height: 46px; border-radius: 50%; background: rgba(255,250,243,.92); box-shadow: 0 4px 14px -6px rgba(60,40,20,.35); display: grid; place-items: center; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.round svg { width: 22px; height: 22px; }
-.round:active { transform: scale(.94); }
-.panel { position: fixed; z-index: 6; left: 10px; right: 10px; bottom: calc(var(--sab) + 10px); background: var(--card); border-radius: 22px; box-shadow: 0 18px 40px -16px rgba(60,40,20,.4), 0 2px 8px -2px rgba(60,40,20,.15); padding: 16px 16px 14px; }
-@media (min-width: 900px) { .panel { left: 22px; right: auto; bottom: 22px; width: 380px; } }
-.stepline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; color: var(--muted); font-size: 14px; font-weight: 700; letter-spacing: .01em; }
-.prog { flex: 1; display: flex; gap: 3px; max-width: 200px; }
-.prog i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
-.prog i.on { background: var(--accent); }
-.say { font-family: var(--serif); font-size: 21px; line-height: 1.25; margin: 8px 0 12px; min-height: 2.5em; }
-.hint { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; margin: -4px 0 12px; }
-.hint svg { width: 18px; height: 18px; flex: none; }
-.btnrow { display: flex; gap: 8px; }
-.btn { height: 50px; border-radius: 14px; padding: 0 16px; font-weight: 700; font-size: 16px; background: var(--bg2); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .1s; }
-.btn:active { transform: scale(.97); }
-.btn.main { flex: 1; background: var(--ink); color: #fff8ef; }
-.btn.accent { flex: 1; background: var(--accent); color: #fff; }
-.btn svg { width: 20px; height: 20px; }
-.btn:disabled { opacity: .4; }
-
-/* studio tools */
-.seg { display: inline-flex; background: var(--bg2); border-radius: 12px; padding: 3px; gap: 2px; }
-.seg button { height: 38px; padding: 0 10px; border-radius: 9px; font-size: 15px; font-weight: 700; color: var(--muted); white-space: nowrap; }
-.seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
-.seg button.on.v { color: var(--accent-dk); }
-.seg button.on.m { color: var(--blue); }
-.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.tools + .tools { margin-top: 10px; }
-#studioPanel .tools .seg { flex: 1 1 auto; }
-#studioPanel .tools .seg button { flex: 1; }
-#studioPanel .tools:last-of-type .tool { flex: 1 1 auto; }
-#studioPanel .tool { padding: 0 8px; }
-#sCount, #sHint { white-space: nowrap; }
-.tool { height: 44px; min-width: 44px; padding: 0 12px; border-radius: 12px; background: var(--bg2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px; font-weight: 700; }
-.tool svg { width: 20px; height: 20px; }
-.tool.on { background: var(--ink); color: #fff8ef; }
-.stext { width: 100%; height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; padding: 0 12px; margin-top: 10px; font-size: 16px; }
-.stext:focus { outline: none; border-color: var(--ink); }
-.ref { position: fixed; z-index: 6; right: 10px; top: calc(var(--sat) + 64px); width: 116px; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); background: #fff; transition: width .25s; }
-.ref.big { width: min(78vw, 420px); }
-.ref img { display: block; width: 100%; }
-.ref button { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 16px; line-height: 28px; }
-
-/* sheets (modals) */
-.scrim { position: fixed; inset: 0; z-index: 30; background: rgba(43,36,32,.35); display: flex; align-items: flex-end; justify-content: center; opacity: 0; transition: opacity .2s; }
-.scrim.show { opacity: 1; }
-.sheet { width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; background: var(--card); border-radius: 24px 24px 0 0; padding: 22px 20px calc(var(--sab) + 20px); transform: translateY(30px); transition: transform .25s; }
-.scrim.show .sheet { transform: none; }
-@media (min-width: 700px) { .scrim { align-items: center; } .sheet { border-radius: 24px; } }
-.sheet h2 { font-size: 26px; margin-bottom: 6px; }
-.sheet p { color: var(--muted); margin: 0 0 14px; font-size: 16px; }
-.sheet label { display: block; font-weight: 700; font-size: 15px; margin: 14px 0 6px; }
-.sheet input[type=text], .sheet input[type=password], .sheet textarea { width: 100%; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; padding: 12px; font-size: 16px; }
-.sheet textarea { min-height: 120px; resize: vertical; }
-.sheet .small { font-size: 14px; color: var(--muted); margin-top: 6px; }
-.sheet .acts { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
-.sheet .acts .btn { flex: 1; min-width: 140px; }
-.swatches { display: flex; flex-wrap: wrap; gap: 10px; }
-.swatches button { width: 40px; height: 40px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
-.swatches button.on { box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--ink); }
-.drop { border: 2px dashed var(--line); border-radius: 14px; padding: 18px; text-align: center; color: var(--muted); display: block; cursor: pointer; }
-.drop img { max-width: 100%; max-height: 180px; border-radius: 8px; display: block; margin: 0 auto 8px; }
-.status { margin-top: 12px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
-.spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--line); border-top-color: var(--accent); animation: rot 0.8s linear infinite; }
-@keyframes rot { to { transform: rotate(360deg); } }
-#toast { position: fixed; z-index: 60; left: 50%; top: calc(var(--sat) + 14px); transform: translate(-50%, -20px); background: var(--ink); color: #fff8ef; padding: 10px 16px; border-radius: 12px; font-weight: 700; font-size: 15px; opacity: 0; transition: .25s; pointer-events: none; max-width: 90vw; text-align: center; }
-#toast.show { opacity: 1; transform: translate(-50%, 0); }
-.done-title { font-size: 26px; margin: 4px 0 6px; }
-.topr { display: flex; align-items: center; gap: 6px; }
-.starchip { display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 12px 0 9px; border-radius: 999px; background: var(--card); box-shadow: var(--shadow); font-weight: 700; font-size: 15px; }
-.starchip svg { width: 17px; height: 17px; fill: var(--gold); }
-.stars { display: flex; gap: 6px; margin: 2px 0 6px; }
-.stars svg { width: 30px; height: 30px; fill: #e7dccb; transform: scale(.6); opacity: 0; transition: transform .35s cubic-bezier(.3,1.6,.5,1), opacity .2s, fill .2s; }
-.stars.show svg { transform: scale(1); opacity: 1; }
-.stars svg.on { fill: var(--gold); filter: drop-shadow(0 2px 3px rgba(180,120,20,.35)); }
-.done-note { margin: -6px 0 14px; font-size: 15px; font-weight: 700; color: var(--ink); background: #f8efdc; border-radius: 12px; padding: 8px 12px; }
-.done-note .sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px; transform: rotate(45deg); }
-#confetti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 40; pointer-events: none; }
-.paperbtn { position: absolute; right: 10px; top: calc(var(--sat) + 62px); }
-.paperbtn i { width: 22px; height: 22px; border-radius: 5px; transform: rotate(45deg); box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); background: linear-gradient(135deg, var(--pa, #d9553a) 50%, var(--pb, #f6f1e7) 50%); }
-.daily { width: 100%; margin-top: 26px; display: grid; grid-template-columns: 84px 1fr auto; gap: 14px; align-items: center; text-align: left; padding: 12px 16px 12px 12px; border-radius: var(--r); background: linear-gradient(120deg, #fff7ea, #fdeee2); box-shadow: var(--shadow), inset 0 0 0 1.5px rgba(217,85,58,.18); }
-.daily .dp { width: 84px; height: 72px; border-radius: 14px; overflow: hidden; background: var(--tint, #efe6d8); display: grid; place-items: center; }
-.daily .dp img { width: 100%; height: 100%; object-fit: cover; }
-.daily .dt { display: grid; gap: 2px; min-width: 0; }
-.daily .dt small { font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-dk); }
-.daily .dt b { font-family: var(--serif); font-weight: 400; font-size: 21px; line-height: 1.15; }
-.daily .dt span { color: var(--muted); font-size: 14px; }
-.daily .go { width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; }
-.daily .go svg { width: 20px; height: 20px; }
-.daily.done .go { background: var(--ok); }
-.shelf { display: flex; gap: 12px; overflow-x: auto; padding: 6px 2px 0; margin: 0 -2px; scroll-snap-type: x mandatory; scrollbar-width: none; position: relative; }
-.shelf::-webkit-scrollbar { display: none; }
-.shelf-wrap { position: relative; }
-.shelf-item { flex: none; width: 116px; scroll-snap-align: start; text-align: center; position: relative; padding-bottom: 18px; }
-.shelf-item img { width: 116px; height: 104px; object-fit: contain; filter: drop-shadow(0 6px 5px rgba(70,45,25,.28)); position: relative; z-index: 1; }
-.shelf-item::after { content: ''; position: absolute; left: -6px; right: -6px; top: 96px; height: 14px; border-radius: 3px; background: linear-gradient(#c89a6b, #a87a4d); box-shadow: 0 6px 10px -6px rgba(70,45,25,.6), inset 0 1px 0 rgba(255,255,255,.35); }
-.shelf-item b { display: block; font-size: 14px; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.shelf-item .ss { display: block; font-size: 12px; color: var(--gold-dk); letter-spacing: 1px; }
-.mini-stars { color: var(--gold-dk); font-size: 13px; letter-spacing: 1px; margin-left: 2px; }
-.papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin: 12px 0 4px; }
-.pp { display: grid; justify-items: center; gap: 6px; padding: 12px 6px 10px; border-radius: 14px; background: var(--bg2); font-size: 14px; font-weight: 700; position: relative; }
-.pp .sw { width: 44px; height: 44px; border-radius: 8px; transform: rotate(45deg); box-shadow: 0 3px 8px -3px rgba(60,40,20,.4); background-size: cover; }
-.pp.on { background: var(--card); box-shadow: inset 0 0 0 2px var(--ink); }
-.pp.locked { color: var(--muted); }
-.pp.locked .sw { filter: grayscale(.7) opacity(.55); }
-.pp small { font-size: 12px; font-weight: 700; color: var(--muted); display: inline-flex; align-items: center; gap: 3px; }
-.pp small svg { width: 12px; height: 12px; fill: var(--gold); }
-.pp .free { position: absolute; top: 6px; right: 6px; font-size: 11px; background: var(--accent); color: #fff; padding: 1px 6px; border-radius: 999px; }
-.done-sub { color: var(--muted); margin: 0 0 14px; }
-.embed .bar .back, .embed #home { display: none !important; }
-</style>
+<link rel="stylesheet" href="site/site.css">
 </head>
 <body>
-<div id="desk"></div>
-<canvas id="gl" tabindex="-1"></canvas>
 
-<div id="loader">
-  <div>
-    <div class="fold-ani"><i></i><i></i></div>
-    <div class="wordmark">cr<b>e</b>ase</div>
-    <p>Getting the paper ready</p>
-  </div>
-</div>
+<header class="nav">
+  <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 4h24v24z" fill="#d9553a"/><path d="M4 4v24h24z" fill="#efb19f"/><path d="M4 4l24 24" stroke="#2b2420" stroke-width="1.4" stroke-dasharray="3 2.4"/></svg>crease</a>
+  <nav aria-label="Sections">
+    <a href="#lessons">Lessons</a>
+    <a href="#models">Models</a>
+    <a href="#classrooms">Classrooms</a>
+  </nav>
+  <a class="pill" href="play.html">Open Crease</a>
+</header>
 
-<!-- home -->
-<main id="home" class="hide">
-  <div class="wrap">
-    <div class="topline">
-      <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 4h24v24z" fill="#d9553a"/><path d="M4 4v24h24z" fill="#efb19f"/><path d="M4 4l24 24" stroke="#2b2420" stroke-width="1.4" stroke-dasharray="3 2.4"/></svg>crease</div>
-      <div class="topr"><span class="starchip" id="starChip" title="Stars"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg><b id="starTotal">0</b></span><button class="iconbtn" id="soundBtn" aria-label="Sound"></button></div>
+<main>
+  <section class="hero">
+    <div class="hero-text">
+      <p class="kicker">Origami, one fold at a time</p>
+      <h1>Fold real origami with the tip of your finger.</h1>
+      <p class="lede">Pick a model and drag the paper along the arrow. It folds the way paper folds, layer over layer, until you're holding a fox, a swan or a crane.</p>
+      <div class="ctas">
+        <a class="btn ink" href="play.html#/fold/fox">Start with the fox</a>
+        <a class="btn line" href="#lessons">See all ten lessons</a>
+      </div>
+      <p class="small">Free. No account, no download, no ads. Works on phones, tablets and computers.</p>
     </div>
-    <section class="hero">
-      <div class="hero-art" id="heroArt" aria-hidden="true"></div>
-      <h1>Fold paper with your <em>fingers</em>.</h1>
-      <p>Pick a model, drag the paper along the arrow, and it folds. No scissors, no glue, no wasted sheets.</p>
-      <div class="row">
-        <button class="cta alt" id="startBtn">Start folding</button>
-        <button class="cta ghost" id="makeBtn2">Make your own</button>
-      </div>
-    </section>
-    <button class="daily" id="daily"></button>
-    <section class="sec hide" id="shelfSec">
-      <div class="sec-h"><h2>Your shelf</h2><span id="shelfCount"></span></div>
-      <div class="shelf" id="shelf"></div>
-    </section>
-    <section class="sec">
-      <div class="sec-h"><h2>Lessons</h2><span id="lessonCount"></span></div>
-      <div class="lessons" id="lessons"></div>
-    </section>
-    <section class="sec">
-      <div class="sec-h"><h2>Models</h2><span id="doneCount"></span></div>
-      <div class="grid" id="grid"></div>
-    </section>
-    <section class="sec">
-      <div class="sec-h"><h2>Your own folds</h2></div>
-      <div class="make">
-        <button class="tile" id="makeBtn"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18H3z"/><path d="M3 3l9 9 9-9" stroke-dasharray="2.5 2.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg></span><span><h3>Start a blank sheet</h3><p>Drag a corner onto any point to fold there. Save it or share a link.</p></span></button>
-        <button class="tile" id="importBtn"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg></span><span><h3>From a picture or written steps</h3><p>Turn a diagram or instructions into folds you can do here.</p></span></button>
-      </div>
-      <div class="mine" id="mine"></div>
-    </section>
-    <footer><span>Crease</span><span>Free to use. MIT licence.</span></footer>
-  </div>
+    <div class="hero-art" aria-hidden="true">
+      <figure class="phone p1"><img src="site/img/ph-1.jpg" alt="" width="390" height="844"></figure>
+      <figure class="phone p3"><img src="site/img/ph-3.jpg" alt="" width="390" height="844"></figure>
+    </div>
+  </section>
+
+  <section class="strip" aria-labelledby="strip-h">
+    <div class="strip-head">
+      <h2 id="strip-h">A square becomes a crane in 20 folds.</h2>
+      <p>Every step is a real fold of one sheet. Nothing is cut and nothing is faked between frames.</p>
+    </div>
+    <ol class="frames">
+      <li><img src="site/img/crane-0.png" alt="A flat square of paper" loading="lazy"><span>Square</span></li>
+      <li><img src="site/img/crane-5.png" alt="Creased square" loading="lazy"><span>Creases</span></li>
+      <li><img src="site/img/crane-6.png" alt="Square base" loading="lazy"><span>Square base</span></li>
+      <li><img src="site/img/crane-9.png" alt="Bird base after one petal fold" loading="lazy"><span>Petal fold</span></li>
+      <li><img src="site/img/crane-14.png" alt="Narrowed bird base" loading="lazy"><span>Narrow</span></li>
+      <li><img src="site/img/crane-17.png" alt="Neck and tail raised" loading="lazy"><span>Neck and tail</span></li>
+      <li><img src="site/img/m-crane.png" alt="Finished paper crane" loading="lazy"><span>Crane</span></li>
+    </ol>
+  </section>
+
+  <section class="how" aria-labelledby="how-h">
+    <h2 id="how-h" class="sec-title">How it works</h2>
+    <div class="how-grid">
+      <article>
+        <span class="n">1</span>
+        <div class="shot"><img src="site/img/ph-1.jpg" alt="A step with an arrow and a dashed fold line" loading="lazy"></div>
+        <h3>Follow the arrow</h3>
+        <p>The dashed line shows where the crease goes. The arrow shows which way the paper moves.</p>
+      </article>
+      <article>
+        <span class="n">2</span>
+        <div class="shot"><img src="site/img/ph-2.jpg" alt="The paper halfway through folding" loading="lazy"></div>
+        <h3>Drag, and it folds</h3>
+        <p>Put a finger anywhere and pull. Let go early and the paper falls back, the way it would on a desk.</p>
+      </article>
+      <article>
+        <span class="n">3</span>
+        <div class="shot"><img src="site/img/ph-3.jpg" alt="A finished fox with three stars" loading="lazy"></div>
+        <h3>Keep what you make</h3>
+        <p>Fold every step yourself for three stars. Stars unlock new papers, and finished models go on your shelf.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="lessons" class="lessons" aria-labelledby="lessons-h">
+    <div class="sec-head">
+      <h2 id="lessons-h" class="sec-title">Ten lessons</h2>
+      <p>Each lesson teaches one new move with a model that needs it. By the last one you can fold a crane.</p>
+    </div>
+    <ol class="lesson-list">
+      <li><a href="play.html#/fold/fox"><img src="site/img/m-fox.png" alt="" loading="lazy"><span><b>Valley folds</b>Fold the paper toward you. Model: fox.</span></a></li>
+      <li><a href="play.html#/fold/dog"><img src="site/img/m-dog.png" alt="" loading="lazy"><span><b>Fold to a line</b>Line a corner up with a crease before you press. Model: puppy.</span></a></li>
+      <li><a href="play.html#/fold/cup"><img src="site/img/m-cup.png" alt="" loading="lazy"><span><b>One layer at a time</b>Fold just the flap on top. Model: cup.</span></a></li>
+      <li><a href="play.html#/fold/dart"><img src="site/img/m-dart.png" alt="" loading="lazy"><span><b>Crease first</b>Fold, open, and use the crease as a guide. Model: paper plane.</span></a></li>
+      <li><a href="play.html#/fold/teller"><img src="site/img/m-teller.png" alt="" loading="lazy"><span><b>Turn it over</b>Flip the paper and keep folding the other side. Model: fortune teller.</span></a></li>
+      <li><a href="play.html#/fold/helmet"><img src="site/img/m-helmet.png" alt="" loading="lazy"><span><b>Flaps and points</b>Fold points up, out and back. Model: samurai helmet.</span></a></li>
+      <li><a href="play.html#/fold/swan"><img src="site/img/m-swan.png" alt="" loading="lazy"><span><b>Outside reverse fold</b>Wrap a point around the outside to turn it. Model: swan.</span></a></li>
+      <li><a href="play.html#/fold/squarebase"><img src="site/img/m-squarebase.png" alt="" loading="lazy"><span><b>The square base</b>Make the creases, then collapse them all at once.</span></a></li>
+      <li><a href="play.html#/fold/birdbase"><img src="site/img/m-birdbase.png" alt="" loading="lazy"><span><b>Petal folds</b>Lift a flap while its sides fold in under it.</span></a></li>
+      <li><a href="play.html#/fold/crane"><img src="site/img/m-crane.png" alt="" loading="lazy"><span><b>Inside reverse folds</b>Push points up between the layers. Then it's a crane.</span></a></li>
+    </ol>
+  </section>
+
+  <section id="models" class="models" aria-labelledby="models-h">
+    <div class="sec-head">
+      <h2 id="models-h" class="sec-title">The models</h2>
+      <p>Eight to fold, from four folds to twenty.</p>
+    </div>
+    <div class="model-grid">
+      <a class="m" href="play.html#/fold/fox" style="--t:#f6dccb"><img src="site/img/m-fox.png" alt="" loading="lazy"><b>Fox</b><small>Easy · 4 folds</small></a>
+      <a class="m" href="play.html#/fold/dog" style="--t:#f2e1cc"><img src="site/img/m-dog.png" alt="" loading="lazy"><b>Puppy</b><small>Easy · 5 folds</small></a>
+      <a class="m" href="play.html#/fold/cup" style="--t:#d6e8e4"><img src="site/img/m-cup.png" alt="" loading="lazy"><b>Cup</b><small>Easy · 5 folds</small></a>
+      <a class="m" href="play.html#/fold/dart" style="--t:#dbe3f0"><img src="site/img/m-dart.png" alt="" loading="lazy"><b>Paper plane</b><small>Easy · 8 folds</small></a>
+      <a class="m" href="play.html#/fold/teller" style="--t:#f5d9d0"><img src="site/img/m-teller.png" alt="" loading="lazy"><b>Fortune teller</b><small>Medium · 11 folds</small></a>
+      <a class="m" href="play.html#/fold/helmet" style="--t:#ead5d8"><img src="site/img/m-helmet.png" alt="" loading="lazy"><b>Samurai helmet</b><small>Medium · 10 folds</small></a>
+      <a class="m" href="play.html#/fold/swan" style="--t:#f3e6dc"><img src="site/img/m-swan.png" alt="" loading="lazy"><b>Swan</b><small>Tricky · 11 folds</small></a>
+      <a class="m" href="play.html#/fold/crane" style="--t:#f3d6cf"><img src="site/img/m-crane.png" alt="" loading="lazy"><b>Crane</b><small>Tricky · 20 folds</small></a>
+    </div>
+  </section>
+
+  <section class="make" aria-labelledby="make-h">
+    <div>
+      <h2 id="make-h" class="sec-title">Make your own</h2>
+      <p>Start with a blank sheet and drag any corner or edge onto another point. It folds there. Pick valley or mountain, one layer or all of them, then share the whole model as a link.</p>
+      <p>Have a diagram from a book? Add a photo or paste the written steps, and Crease turns them into folds you can follow.</p>
+      <a class="btn line" href="play.html#/make">Open a blank sheet</a>
+    </div>
+    <div class="make-art" aria-hidden="true">
+      <svg viewBox="0 0 200 200"><rect x="30" y="30" width="140" height="140" fill="#fffaf3" stroke="#2b2420" stroke-width="2"/><path d="M30 170L170 30" stroke="#d9553a" stroke-width="2.5" stroke-dasharray="7 6"/><path d="M30 30L170 170" stroke="#3c63b0" stroke-width="2.5" stroke-dasharray="12 5 3 5"/><circle cx="30" cy="30" r="6" fill="#2b2420"/><circle cx="170" cy="170" r="6" fill="#2b2420"/><path d="M42 36 C 110 20, 170 80, 160 150" fill="none" stroke="#2b2420" stroke-width="2.5"/><path d="M152 140l8 12 6-14" fill="none" stroke="#2b2420" stroke-width="2.5" stroke-linejoin="round"/></svg>
+    </div>
+  </section>
+
+  <section id="classrooms" class="class" aria-labelledby="class-h">
+    <h2 id="class-h" class="sec-title">For classrooms, clubs and libraries</h2>
+    <dl class="facts">
+      <div><dt>Nothing to set up</dt><dd>Open the link on any phone, tablet or laptop. No accounts, logins or installs.</dd></div>
+      <div><dt>Private by default</dt><dd>Progress stays on each device. Nothing is tracked and there are no ads.</dd></div>
+      <div><dt>Works offline</dt><dd>After the first visit it loads without a connection, so a weak school Wi-Fi is fine.</dd></div>
+      <div><dt>Free to use and change</dt><dd>MIT licence. Put it on your own site, translate it, add models.</dd></div>
+    </dl>
+    <div class="embed">
+      <p>Put one model on your own page:</p>
+      <pre><code>&lt;iframe src="https://rj2020bro.github.io/crease/play.html?embed#/fold/crane"
+        width="420" height="640" style="border:0"&gt;&lt;/iframe&gt;</code></pre>
+    </div>
+  </section>
+
+  <section class="end">
+    <h2>Got a square of paper? You don't need one.</h2>
+    <a class="btn ink" href="play.html">Open Crease</a>
+  </section>
 </main>
 
-<!-- fold screen -->
-<div id="foldUI" class="hide">
-  <div class="bar">
-    <button class="round back" id="backBtn" aria-label="All models"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div class="title" id="foldTitle"></div>
-    <button class="round paperbtn" id="foldPaperBtn" aria-label="Choose paper"><i id="paperSw"></i></button>
-    <button class="round" id="viewBtn" aria-label="Reset view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg></button>
-  </div>
-  <div class="panel" id="foldPanel">
-    <div id="stepBox">
-      <div class="stepline"><span id="stepNum"></span><div class="prog" id="prog"></div></div>
-      <div class="movetag hide" id="moveTag"><b id="moveName"></b><span id="moveWhat"></span></div>
-      <div class="say" id="say"></div>
-      <div class="hint" id="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M12 10.5V9a1.5 1.5 0 0 1 3 0v2"/><path d="M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L4 15.5a1.5 1.5 0 0 1 2.4-1.8L9 16"/></svg><span id="hintText">Drag the paper along the arrow.</span></div>
-      <div class="btnrow">
-        <button class="btn" id="prevBtn" aria-label="Previous step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
-        <button class="btn main" id="autoBtn">Fold it for me</button>
-      </div>
-    </div>
-    <div id="doneBox" class="hide">
-      <div class="stars" id="stars"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg></div>
-      <h2 class="done-title" id="doneTitle"></h2>
-      <p class="done-sub" id="doneSub"></p>
-      <p class="done-note hide" id="doneNote"></p>
-      <div class="btnrow">
-        <button class="btn" id="againBtn">Again</button>
-        <button class="btn accent" id="nextBtn">Next model</button>
-      </div>
-    </div>
-  </div>
-</div>
+<footer class="foot">
+  <span>Crease</span>
+  <span>Free and open source under the MIT licence.</span>
+</footer>
 
-<!-- studio -->
-<div id="studioUI" class="hide">
-  <div class="bar">
-    <button class="round back" id="sBackBtn" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div class="title" id="sTitle">New fold</div>
-    <button class="round" id="sSaveBtn" aria-label="Save and share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></button>
-  </div>
-  <div class="ref hide" id="ref"><img id="refImg" alt="Reference picture"><button id="refClose" aria-label="Hide picture">&times;</button></div>
-  <div class="panel" id="studioPanel">
-    <div class="stepline"><span id="sCount">No folds yet</span><span id="sHint">Drag a dot onto another dot</span></div>
-    <div class="tools" style="margin-top:10px">
-      <div class="seg" id="kindSeg"><button class="on v" data-k="valley">Valley</button><button class="m" data-k="mountain">Mountain</button></div>
-      <div class="seg" id="layerSeg"><button class="on" data-l="all">All layers</button><button data-l="top">Top only</button></div>
-    </div>
-    <div class="tools">
-      <button class="tool" id="creaseBtn" title="Fold and open again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20L20 4" stroke-dasharray="3 3"/></svg>Crease</button>
-      <button class="tool" id="turnBtn" title="Turn over"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13l-3-3"/><path d="M20 15H7l3 3"/></svg>Turn</button>
-      <button class="tool" id="rotBtn" aria-label="Rotate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4h-4"/></svg></button>
-      <button class="tool" id="undoBtn" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
-      <button class="tool" id="paperBtn" aria-label="Paper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="1.5" transform="rotate(45 12 12)"/></svg></button>
-      <button class="tool" id="picBtn" aria-label="Reference picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg></button>
-      <button class="tool" id="playBtn" title="Try it"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Try it</button>
-    </div>
-    <input class="stext hide" id="stepText" type="text" maxlength="200" placeholder="What should this step say?">
-  </div>
-</div>
-
-<input type="file" id="picFile" accept="image/*" class="hide">
-<input type="file" id="jsonFile" accept=".json,application/json" class="hide">
-<canvas id="confetti" aria-hidden="true"></canvas>
-<div id="toast"></div>
-<script type="module" src="dist/app.js"></script>
 </body>
 </html>

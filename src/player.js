@@ -175,9 +175,9 @@ export class Player {
   bindPointer() {
     const el = this.view.canvas;
     el.addEventListener('pointerdown', (e) => {
-      if (!this.canDrag() || this.drag) return;
-      const hit = this.view.hitPaper(e.clientX, e.clientY);
-      if (!hit) return;
+      if (!this.canDrag() || this.drag || e.isPrimary === false || e.button > 0) return;
+      // while there is a fold to make, one finger anywhere on the table makes it: no aiming at the
+      // paper, and the view never spins by accident. Look around once the model is done.
       e.stopImmediatePropagation();
       el.setPointerCapture(e.pointerId);
       const sA = this.view.toScreen(this.dragA), sB = this.view.toScreen(this.dragB);

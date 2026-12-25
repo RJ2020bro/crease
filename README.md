@@ -1,6 +1,6 @@
 # Crease
 
-Fold paper on your screen. Pick a model, drag the paper along the arrow, and it folds, one crease at a time. Works on phones and computers, no install.
+Fold paper on your screen. The website is `index.html` (intro, lessons, models, classroom notes) and the game itself is `play.html`. Pick a model, drag the paper along the arrow, and it folds, one crease at a time. Works on phones and computers, no install.
 
 **Play:** https://rj2020bro.github.io/crease/
 
@@ -24,7 +24,7 @@ The paper engine does valley, mountain, fold-and-unfold, top-flap folds, turn ov
 ## Embedding
 
 Add `?embed=1` to any link to hide the home button, for example
-`https://rj2020bro.github.io/crease/?embed=1#/fold/cup` inside an `<iframe>`.
+`https://rj2020bro.github.io/crease/play.html?embed=1#/fold/cup` inside an `<iframe>`.
 
 ## Build and test
 
