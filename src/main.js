@@ -647,4 +647,4 @@ requestAnimationFrame(() => {
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // test hook
-window.__crease = { view, player, studio, MODELS, go };
+window.__crease = { view, player, studio, MODELS, go, music };

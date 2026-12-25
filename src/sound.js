@@ -20,9 +20,10 @@ export function unlock() { if (init() && ctx.state === 'suspended') ctx.resume()
 export function soundOn() { return on; }
 export function setSound(v) { on = v; try { localStorage.setItem('crease-sound', v ? 'on' : 'off'); } catch {} music.start(); }
 
-// Background music: two quiet pieces by Tanner Helland (CC BY 4.0, see CREDITS.md), played in turn.
+// Background music: Beethoven's "Pastoral" sonata (op. 28), played by Karine Gilanyan for Musopen,
+// released into the public domain (see CREDITS.md). Second movement first, then the first.
 // Streamed by an <audio> element and sent through a gain node, because iPhones ignore audio.volume.
-const TRACKS = ['audio/home.mp3', 'audio/millie.mp3'];
+const TRACKS = ['audio/beethoven-andante.mp3', 'audio/beethoven-allegro.mp3'];
 const MUSIC_VOL = 0.32;
 let musicOn = true;
 try { musicOn = localStorage.getItem('crease-music') !== 'off'; } catch {}

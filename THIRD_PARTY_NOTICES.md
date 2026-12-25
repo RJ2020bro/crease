@@ -4,6 +4,7 @@
 - Anthropic TypeScript SDK (MIT), Copyright Anthropic. Bundled in dist/ai-*.js, loaded only when you import from a picture or written steps.
 - Gluten (SIL Open Font License 1.1), Tyler Finck. fonts/gluten.woff2
 - Mali (SIL Open Font License 1.1), Cadson Demak. fonts/mali-*.woff2
-- Music: "Home" and "Leaving Millie (live piano)" by Tanner Helland, https://github.com/tannerhelland/free-music,
-  licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Re-encoded to 96 kbps MP3; "Home" was made
-  8 dB louder and given a 1.5 s fade-in. audio/*.mp3
+- Music: Beethoven, Piano Sonata No. 15 in D major, op. 28 "Pastoral", movements I and II, performed by
+  Karine Gilanyan, curated by Musopen, released into the public domain
+  (http://creativecommons.org/licenses/publicdomain/, per the files' own copyright tags; obtained from the Free Music
+  Archive via https://github.com/SoundSafari/CC0-1.0-Music). Re-encoded to 64 kbps mono MP3. audio/*.mp3
