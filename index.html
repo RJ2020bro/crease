@@ -13,13 +13,13 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-@font-face { font-family: 'Fraunces'; src: url(fonts/fraunces.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: 'Young Serif'; src: url(fonts/youngserif.woff2) format('woff2'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'Atkinson'; src: url(fonts/atkinson-400.woff2) format('woff2'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'Atkinson'; src: url(fonts/atkinson-700.woff2) format('woff2'); font-weight: 700; font-display: swap; }
 :root {
   --bg: #f4ede1; --bg2: #efe5d5; --card: #fffaf3; --ink: #2b2420; --muted: #75685d; --line: rgba(43,36,32,.12);
   --accent: #d9553a; --accent-dk: #b8432b; --blue: #3c63b0; --ok: #4b8a5c;
-  --serif: 'Fraunces', Georgia, serif; --sans: 'Atkinson', -apple-system, 'Segoe UI', sans-serif;
+  --serif: 'Young Serif', 'Iowan Old Style', serif; --sans: 'Atkinson', -apple-system, 'Segoe UI', sans-serif;
   --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
   --r: 18px; --shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 10px 30px -12px rgba(70,45,25,.28), 0 2px 6px -2px rgba(70,45,25,.12);
 }
@@ -29,7 +29,7 @@ body { overflow: hidden; overscroll-behavior: none; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { border: 0; background: none; cursor: pointer; touch-action: manipulation; padding: 0; }
 .hide { display: none !important; }
-h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em; margin: 0; font-variation-settings: 'SOFT' 100, 'WONK' 0; }
+h1, h2, h3 { font-family: var(--serif); font-weight: 400; letter-spacing: -.01em; margin: 0; }
 
 /* desk behind the 3D view */
 #desk { position: fixed; inset: 0; background:
@@ -44,21 +44,21 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em
 .fold-ani i:first-child { background: #e9a08f; clip-path: polygon(0 0, 0 100%, 100% 100%); }
 .fold-ani i:last-child { transform-origin: 50% 50%; animation: flap 1.6s cubic-bezier(.6,0,.3,1) infinite; background: linear-gradient(135deg, #e06347, var(--accent)); }
 @keyframes flap { 0%, 15% { transform: rotate3d(1, -1, 0, 0deg); } 50%, 65% { transform: rotate3d(1, -1, 0, 180deg); filter: brightness(1.15); } 100% { transform: rotate3d(1, -1, 0, 360deg); } }
-.wordmark { font-family: var(--serif); font-weight: 600; font-size: 34px; letter-spacing: -.02em; text-align: center; font-variation-settings: 'SOFT' 100; }
-.wordmark b { color: var(--accent); font-weight: 600; }
+.wordmark { font-family: var(--serif); font-weight: 400; font-size: 34px; letter-spacing: -.02em; text-align: center; }
+.wordmark b { color: var(--accent); font-weight: 400; }
 #loader p { color: var(--muted); font-size: 15px; text-align: center; margin: 4px 0 0; }
 
 /* home */
 #home { position: fixed; inset: 0; z-index: 10; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--bg); }
 .wrap { max-width: 1060px; margin: 0 auto; padding: calc(var(--sat) + 14px) 20px calc(var(--sab) + 40px); }
 .topline { display: flex; align-items: center; justify-content: space-between; height: 48px; }
-.brand { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-weight: 600; font-size: 24px; letter-spacing: -.02em; font-variation-settings: 'SOFT' 100; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-weight: 400; font-size: 24px; letter-spacing: -.02em; }
 .brand svg { width: 30px; height: 30px; }
 .iconbtn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); }
 .iconbtn:active { background: rgba(0,0,0,.06); }
 .iconbtn svg { width: 22px; height: 22px; }
 .hero { padding: 26px 0 22px; display: grid; gap: 14px; }
-.hero h1 { font-size: clamp(34px, 8.5vw, 58px); line-height: 1.02; max-width: 13ch; font-variation-settings: 'SOFT' 100, 'opsz' 144; }
+.hero h1 { font-size: clamp(34px, 8.5vw, 58px); line-height: 1.02; max-width: 13ch; }
 .hero h1 em { font-style: italic; color: var(--accent); }
 .hero p { margin: 0; color: var(--muted); max-width: 40ch; font-size: 18px; }
 .cta { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 54px; padding: 0 26px; border-radius: 999px; background: var(--ink); color: #fff8ef; font-weight: 700; font-size: 17px; box-shadow: 0 8px 20px -10px rgba(43,36,32,.6); transition: transform .12s; }
@@ -90,6 +90,22 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em
 .card .txt { padding: 12px 14px 14px; display: grid; gap: 3px; }
 .card h3 { font-size: 19px; line-height: 1.15; }
 .card .meta { color: var(--muted); font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.lessons { display: grid; gap: 10px; position: relative; }
+@media (min-width: 900px) { .lessons { grid-template-columns: 1fr 1fr; } }
+.lesson { display: grid; grid-template-columns: 40px 1fr 76px; gap: 14px; align-items: center; text-align: left; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 12px 12px 12px 14px; transition: transform .15s; }
+.lesson:active { transform: scale(.98); }
+.lesson .num { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 17px; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--line); }
+.lesson .num svg { width: 20px; height: 20px; }
+.lesson.done .num { background: var(--ok); color: #fff; box-shadow: none; }
+.lesson.now .num { background: var(--accent); color: #fff; box-shadow: 0 0 0 5px rgba(217,85,58,.16); }
+.lesson .lt { display: grid; gap: 2px; min-width: 0; }
+.lesson .lt b { font-family: var(--serif); font-size: 19px; font-weight: 400; line-height: 1.15; }
+.lesson .lt small { color: var(--muted); font-size: 14px; line-height: 1.3; }
+.lesson .lt em { font-style: normal; font-size: 13px; font-weight: 700; color: var(--accent); margin-top: 2px; }
+.lesson .lp { width: 76px; height: 64px; border-radius: 12px; overflow: hidden; background: var(--tint, #efe6d8); }
+.lesson .lp img { width: 100%; height: 100%; object-fit: cover; }
+.movetag { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; margin: 10px 0 -2px; padding: 8px 12px; border-radius: 12px; background: #fbeee6; font-size: 14px; color: var(--ink); }
+.movetag b { color: var(--accent); font-size: 13px; letter-spacing: .02em; text-transform: uppercase; }
 .dots { display: inline-flex; gap: 3px; }
 .dots i { width: 7px; height: 7px; border-radius: 2px; background: var(--line); transform: rotate(45deg); }
 .dots i.on { background: var(--ink); }
@@ -111,7 +127,7 @@ footer { margin-top: 44px; color: var(--muted); font-size: 14px; display: flex; 
 /* fold + studio screens */
 .bar { position: fixed; left: 0; right: 0; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: calc(var(--sat) + 8px) 10px 8px; pointer-events: none; }
 .bar > * { pointer-events: auto; }
-.bar .title { flex: 1; text-align: center; font-family: var(--serif); font-weight: 600; font-size: 20px; pointer-events: none; font-variation-settings: 'SOFT' 100; }
+.bar .title { flex: 1; text-align: center; font-family: var(--serif); font-weight: 600; font-size: 20px; pointer-events: none; }
 .round { width: 46px; height: 46px; border-radius: 50%; background: rgba(255,250,243,.92); box-shadow: 0 4px 14px -6px rgba(60,40,20,.35); display: grid; place-items: center; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .round svg { width: 22px; height: 22px; }
 .round:active { transform: scale(.94); }
@@ -121,7 +137,7 @@ footer { margin-top: 44px; color: var(--muted); font-size: 14px; display: flex; 
 .prog { flex: 1; display: flex; gap: 3px; max-width: 200px; }
 .prog i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
 .prog i.on { background: var(--accent); }
-.say { font-family: var(--serif); font-size: 21px; line-height: 1.25; margin: 8px 0 12px; min-height: 2.5em; font-variation-settings: 'SOFT' 50, 'opsz' 30; }
+.say { font-family: var(--serif); font-size: 21px; line-height: 1.25; margin: 8px 0 12px; min-height: 2.5em; }
 .hint { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; margin: -4px 0 12px; }
 .hint svg { width: 18px; height: 18px; flex: none; }
 .btnrow { display: flex; gap: 8px; }
@@ -208,6 +224,10 @@ footer { margin-top: 44px; color: var(--muted); font-size: 14px; display: flex; 
       </div>
     </section>
     <section class="sec">
+      <div class="sec-h"><h2>Lessons</h2><span id="lessonCount"></span></div>
+      <div class="lessons" id="lessons"></div>
+    </section>
+    <section class="sec">
       <div class="sec-h"><h2>Models</h2><span id="doneCount"></span></div>
       <div class="grid" id="grid"></div>
     </section>
@@ -233,6 +253,7 @@ footer { margin-top: 44px; color: var(--muted); font-size: 14px; display: flex; 
   <div class="panel" id="foldPanel">
     <div id="stepBox">
       <div class="stepline"><span id="stepNum"></span><div class="prog" id="prog"></div></div>
+      <div class="movetag hide" id="moveTag"><b id="moveName"></b><span id="moveWhat"></span></div>
       <div class="say" id="say"></div>
       <div class="hint" id="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M12 10.5V9a1.5 1.5 0 0 1 3 0v2"/><path d="M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L4 15.5a1.5 1.5 0 0 1 2.4-1.8L9 16"/></svg><span id="hintText">Drag the paper along the arrow.</span></div>
       <div class="btnrow">

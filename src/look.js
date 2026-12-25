@@ -65,10 +65,37 @@ export function paperTextures(model, size) {
     g.fillStyle = col; g.fillRect(0, 0, n, n);
     if (pat && pat !== 'plain') pattern(g, n, pat, col);
     fibre(g, n, seed, 9);
+    const base = document.createElement('canvas');
+    base.width = base.height = n;
+    base.getContext('2d').drawImage(c, 0, 0);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
+    t.userData = { base, g, n };
     return t;
   };
   return { front: make(model.color || '#d9553a', model.pattern, 7), back: make(model.back || '#f6f1e7', null, 11) };
+}
+
+// Press the creases into both sides of the paper: a soft dark valley with a light edge beside it,
+// the way a real fold leaves a mark after you open it.
+export function drawCreases(tex, segs, w, h) {
+  const { base, g, n } = tex.userData;
+  g.drawImage(base, 0, 0);
+  const X = (x) => ((x + w / 2) / w) * n, Y = (y) => (1 - (y + h / 2) / h) * n;
+  const lw = Math.max(1, n / 420);
+  g.lineCap = 'round';
+  for (const [pass, col, off] of [[0, 'rgba(255,255,255,0.32)', lw * 0.9], [1, 'rgba(70,45,30,0.26)', 0]]) {
+    g.strokeStyle = col;
+    g.lineWidth = pass ? lw * 1.3 : lw;
+    g.beginPath();
+    for (const [a, b] of segs) {
+      const dx = Y(b[1]) - Y(a[1]), dy = -(X(b[0]) - X(a[0]));
+      const L = Math.hypot(dx, dy) || 1;
+      const ox = (dx / L) * off, oy = (dy / L) * off;
+      g.moveTo(X(a[0]) + ox, Y(a[1]) + oy); g.lineTo(X(b[0]) + ox, Y(b[1]) + oy);
+    }
+    g.stroke();
+  }
+  tex.needsUpdate = true;
 }

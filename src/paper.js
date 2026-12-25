@@ -3,16 +3,17 @@
 // Folds split faces along a line and rotate one side 180 degrees about that line.
 import { Matrix4, Vector3 } from 'three';
 import { area, centroid, splitBy, overlap, insideConvex, segShare, clipLine } from './geom.js';
+import { collapseStep } from './collapse.js';
 
 export const LAYER = 0.0016; // gap between stacked layers, in sheet widths
 
 const tmp = new Vector3();
 
-function rotAbout(p, d, angle) {
-  // rotation by angle about the axis through point p (x,y,z=0) with direction d (x,y,0)
-  const m = new Matrix4().makeTranslation(-p[0], -p[1], 0);
+function rotAbout(p, d, angle, z = 0) {
+  // rotation by angle about the axis through point p (x,y,z) with direction d (x,y,0)
+  const m = new Matrix4().makeTranslation(-p[0], -p[1], -z);
   const r = new Matrix4().makeRotationAxis(new Vector3(d[0], d[1], d[2] || 0).normalize(), angle);
-  const b = new Matrix4().makeTranslation(p[0], p[1], 0);
+  const b = new Matrix4().makeTranslation(p[0], p[1], z);
   return b.multiply(r).multiply(m);
 }
 
@@ -150,7 +151,7 @@ function selectFaces(sheet, step, L) {
   const s = (x) => cross(L.d, L.p, x) * L.side; // >0 = moving side
   const hasMoving = (f) => f.flat !== false && sheet.wpoly(f).some((q) => s(q) > 1e-7);
   const sel = step.sel || 'all';
-  if (sel === 'all') return sheet.faces.filter(hasMoving);
+  if (sel === 'all' || sel.flap) return sheet.faces.filter(hasMoving);
   if (sel.region) {
     return sheet.faces.filter((f) => {
       if (!hasMoving(f)) return false;
@@ -195,7 +196,9 @@ export function applyStep(sheet, step) {
   if (step.turn) return turnOver(sheet);
   if (step.rotate) return rotateSheet(sheet, step.rotate);
   if (step.pose) return { kind: 'pose', pre: sheet.clone(), post: sheet.clone(), pose: step.pose, moving: new Set() };
-  if (!step.fold) throw new Error('unknown step');
+  if (step.multi) return multiStep(sheet, step);
+  if (step.creases) return collapseStep(sheet, step);
+  if (!step.fold && !step.reverse) throw new Error('unknown step');
 
   const L = foldLine(step);
   const s = (x) => cross(L.d, L.p, x) * L.side;
@@ -222,6 +225,22 @@ export function applyStep(sheet, step) {
   }
   pre.faces = out;
 
+  // sel.flap: only the piece of paper on the moving side that is joined to the point, so a flap
+  // that lies on top of other paper (a swan's neck on its body) moves alone
+  if (step.sel && step.sel.flap) {
+    const at = step.sel.flap;
+    const mv = pre.faces.filter((f) => moving.has(f.id));
+    const seed = mv.filter((f) => insideConvex(pre.wpoly(f), at[0], at[1], 1e-7)).pop();
+    if (!seed) throw new Error('no flap under that point');
+    const keep = new Set([seed.id]);
+    const q = [seed];
+    while (q.length) {
+      const f = q.pop();
+      for (const g of mv) if (!keep.has(g.id) && pre.adjacent(f, g)) { keep.add(g.id); q.push(g); }
+    }
+    for (const id of [...moving]) if (!keep.has(id)) moving.delete(id);
+  }
+
   const full = (step.angle ?? 180) >= 179.999;
   const ang = ((step.angle ?? 180) * Math.PI) / 180;
   // +angle about d lifts the left side (cross > 0) toward +z.
@@ -230,11 +249,42 @@ export function applyStep(sheet, step) {
   const angle = sign * ang;
   const R = rotAbout(L.p, L.d, angle);
 
+  // part folds hinge about the middle of the moving stack, so thick flaps don't fan out at the crease
+  let axisZ = 0;
+  if (!full) { const zs = pre.faces.filter((f) => moving.has(f.id)).map((f) => zOf(f.W)); axisZ = zs.reduce((a, b) => a + b, 0) / zs.length; }
+  const RW = rotAbout(L.p, L.d, angle, axisZ);
   const post = pre.clone();
   for (const f of post.faces) {
     if (!moving.has(f.id)) continue;
     if (full) f.M = R.clone().multiply(f.M);
-    else { f.W = R.clone().multiply(f.W); f.flat = false; f.M = R.clone().multiply(f.M); }
+    else { f.W = RW.clone().multiply(f.W); f.flat = false; f.M = R.clone().multiply(f.M); }
+  }
+  if (step.reverse) {
+    // Reverse fold: the flap's moving part flips over the line, and its two halves (split by height)
+    // go inside the flap (inside reverse) or wrap around its outside (outside reverse).
+    // halves by count: a flap's two sides mirror each other, so they hold the same number of pieces
+    const movers = pre.faces.filter((f) => moving.has(f.id));
+    const sorted = [...movers].sort((a, b) => zOf(a.W) - zOf(b.W));
+    const loIds = new Set(sorted.slice(0, Math.floor(sorted.length / 2)).map((f) => f.id));
+    const lo = [], up = [];
+    pre.faces.forEach((f) => { if (moving.has(f.id)) (loIds.has(f.id) ? lo : up).push(f.id); });
+    if (!lo.length || !up.length) throw new Error('reverse fold needs a flap with layers on both sides');
+    const loSet = new Set(lo);
+    const byId = new Map(post.faces.map((f) => [f.id, f]));
+    const lastLo = Math.max(...post.faces.map((f, i) => (loSet.has(f.id) ? i : -1)));
+    const rest = [];
+    let cut = 0;
+    post.faces.forEach((f, i) => { if (!moving.has(f.id)) { rest.push(f); if (i < lastLo) cut = rest.length; } });
+    const loF = lo.map((id) => byId.get(id)).reverse(), upF = up.map((id) => byId.get(id)).reverse();
+    post.faces = step.reverse === 'outside' ? [...loF, ...rest, ...upF] : [...rest.slice(0, cut), ...loF, ...upF, ...rest.slice(cut)];
+    post.stackZ();
+    // animate the two halves spreading apart, the way the layers open as the tip turns
+    const angleOf = new Map();
+    const base = Math.abs(angle);
+    const upSign = L.side > 0 ? 1 : -1;
+    for (const id of lo) angleOf.set(id, -upSign * base);
+    for (const id of up) angleOf.set(id, upSign * base);
+    return { kind: 'fold', pre, post, moving, axisP: L.p, axisD: [L.d[0], L.d[1], 0], angle: upSign * base, angleOf, full: true, line: L, reverse: step.reverse };
   }
   if (full) {
     const stay = post.faces.filter((f) => !moving.has(f.id));
@@ -247,7 +297,7 @@ export function applyStep(sheet, step) {
     const back = pre.clone();
     return { kind: 'fold', pre, post: back, folded: post, moving, axisP: L.p, axisD: [L.d[0], L.d[1], 0], angle, full, unfold: true, line: L };
   }
-  return { kind: 'fold', pre, post, moving, axisP: L.p, axisD: [L.d[0], L.d[1], 0], angle, full, line: L };
+  return { kind: 'fold', pre, post, moving, axisP: L.p, axisD: [L.d[0], L.d[1], 0], axisZ, angle, full, line: L };
 }
 
 function turnOver(sheet) {
@@ -274,6 +324,8 @@ function rotateSheet(sheet, deg) {
 
 // Transform of every face at fraction t (0..1) of a motion. Returns Map id -> Matrix4.
 export function poseAt(m, t) {
+  if (m.subs) { const [k, u] = subAt(m, t); return poseAt(m.subs[k], u); }
+  if (m.poseFn) return m.poseFn(t);
   const out = new Map();
   if (m.kind === 'pose') { for (const f of m.post.faces) out.set(f.id, f.W); return out; }
   if (m.kind === 'rotate') {
@@ -289,10 +341,11 @@ export function poseAt(m, t) {
   for (const f of m.pre.faces) {
     const g = postZ.get(f.id);
     if (m.moving.has(f.id)) {
-      const R = rotAbout(m.axisP, m.axisD, m.angle * tt);
+      const ang = m.angleOf?.get(f.id) ?? m.angle;
+      const R = rotAbout(m.axisP, m.axisD, ang * tt, m.full ? 0 : m.axisZ || 0);
       let W = R.multiply(f.W);
       if (m.full) {
-        const endZ = zOf(rotAbout(m.axisP, m.axisD, m.angle).multiply(f.W.clone()));
+        const endZ = zOf(rotAbout(m.axisP, m.axisD, ang).multiply(f.W.clone()));
         const corr = zOf(g.W) - endZ;
         W = new Matrix4().makeTranslation(0, 0, corr * ease(tt)).multiply(W);
       }
@@ -306,6 +359,66 @@ export function poseAt(m, t) {
 }
 
 function ease(t) { return t * t * (3 - 2 * t); }
+
+// A compound move (squash, petal) is a short chain of folds played as one step.
+// sub-steps carry an optional weight w for their share of the time; lead names the one the arrow follows.
+function multiStep(sheet, step) {
+  const subs = [];
+  let cur = sheet;
+  for (const sub of step.multi) {
+    const m = applyStep(cur, sub);
+    m.w = sub.w ?? 1;
+    subs.push(m);
+    cur = m.post;
+  }
+  const lead = step.lead ?? subs.length - 1;
+  const L = subs[lead];
+  const ls = step.multi[lead];
+  return {
+    kind: 'fold', subs, lead, pre: subs[0].pre, post: cur, moving: L.moving, axisP: L.axisP, axisD: L.axisD,
+    angle: L.angle, full: true, line: L.line, anchor: ls.from || ls.move || null,
+  };
+}
+
+function subAt(m, t) {
+  const tot = m.subs.reduce((a, s) => a + s.w, 0);
+  let acc = 0;
+  for (let k = 0; k < m.subs.length; k++) {
+    const w = m.subs[k].w / tot;
+    if (t <= acc + w || k === m.subs.length - 1) return [k, Math.max(0, Math.min(1, (t - acc) / w))];
+    acc += w;
+  }
+  return [m.subs.length - 1, 1];
+}
+
+// Faces to draw at fraction t (compound moves split faces part way through).
+export function facesAt(m, t) {
+  if (m.subs) { const [k, u] = subAt(m, t); return facesAt(m.subs[k], u); }
+  return m.pre.faces;
+}
+
+// Paper must stay in one piece: every pair of faces that share an edge in the paper
+// must put that edge in the same place on the table. Returns a list of problems.
+export function tears(sheet) {
+  const bad = [];
+  const v = new Vector3();
+  const F = sheet.faces;
+  for (let i = 0; i < F.length; i++) for (let j = i + 1; j < F.length; j++) {
+    const a = F[i], b = F[j];
+    for (let k = 0; k < a.poly.length; k++) {
+      const p = a.poly[k], q = a.poly[(k + 1) % a.poly.length];
+      for (let l = 0; l < b.poly.length; l++) {
+        if (!segShare(p, q, b.poly[l], b.poly[(l + 1) % b.poly.length])) continue;
+        for (const x of [p, q]) {
+          v.set(x[0], x[1], 0).applyMatrix4(a.M); const ax = v.x, ay = v.y, az = v.z;
+          v.set(x[0], x[1], 0).applyMatrix4(b.M);
+          if (Math.hypot(ax - v.x, ay - v.y, az - v.z) > 1e-6) bad.push([a.id, b.id]);
+        }
+      }
+    }
+  }
+  return bad;
+}
 
 // Run a whole step list; returns states[i] = sheet before step i, plus motions.
 export function build(def) {
@@ -324,7 +437,8 @@ export function build(def) {
 
 // Segment of the fold line that crosses the moving faces, for drawing the dashed guide.
 export function guideSegment(m) {
-  if (m.kind !== 'fold') return null;
+  if (m.subs) return guideSegment(m.subs[m.lead]);
+  if (m.kind !== 'fold' || m.collapse) return null;
   const L = m.line;
   let t0 = Infinity, t1 = -Infinity;
   for (const f of m.pre.faces) {

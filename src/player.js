@@ -1,6 +1,6 @@
 // Plays a model one fold at a time. The person drags the paper; the fold follows the finger.
 import * as THREE from 'three';
-import { build, poseAt, guideSegment } from './paper.js';
+import { build, poseAt, guideSegment, facesAt } from './paper.js';
 import { sfx } from './sound.js';
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -60,11 +60,12 @@ export class Player {
     const m = this.motions[i];
     const mats = poseAt(m, t);
     const hi = t === 0 && !this.drag ? this.hiSet(m) : null;
-    this.view.draw(m.pre.faces, mats, { pose: this.poseMatrix(i, t), hi });
+    this.view.draw(facesAt(m, t), mats, { pose: this.poseMatrix(i, t), hi });
   }
 
   hiSet(m) {
     if (m.kind !== 'fold') return null;
+    if (m.subs) { const s = new Set(); for (const x of m.subs) for (const id of x.moving) s.add(id); return s; }
     return m.moving;
   }
 
@@ -74,6 +75,7 @@ export class Player {
     this.anim = null;
     this.view.controls.autoRotate = false;
     this.view.clearDecals();
+    this.view.setCreases(this.states[this.i].faces);
     this.renderAt(this.i, 0);
     this.view.frameTo(this.frameBox(this.i), { instant });
     this.updateGuides();
@@ -112,7 +114,27 @@ export class Player {
     const step = this.model.steps[this.i];
     const lift = v.lift || 0;
     const topZ = Math.max(...m.pre.faces.map((f) => f.W.elements[14])) + lift + 0.003;
-    if (m.kind === 'fold') {
+    if (m.kind === 'fold' && m.collapse) {
+      const bb = m.pre.bounds();
+      const A2 = step.arrow ? step.arrow[0] : [bb.cx, bb.y0 + (bb.y1 - bb.y0) * 0.2];
+      const B2 = step.arrow ? step.arrow[1] : [bb.cx, bb.y1 - (bb.y1 - bb.y0) * 0.2];
+      const a = new THREE.Vector3(A2[0], A2[1], topZ + 0.01), b = new THREE.Vector3(B2[0], B2[1], topZ + 0.01);
+      this.dragA = a; this.dragB = b;
+      v.showGuides({ a, b, kind: 'valley', z: topZ });
+      v.uniforms.uHi.value = 0;
+    } else if (m.kind === 'fold' && m.subs) {
+      // compound move: arrow follows the lead fold
+      const L = m.subs[m.lead];
+      const seg = guideSegment(m);
+      const A2 = this.anchor(m, step);
+      const a = new THREE.Vector3(A2[0], A2[1], topZ + 0.004);
+      const ax = new THREE.Vector3(L.axisD[0], L.axisD[1], 0).normalize();
+      const b = a.clone().sub(new THREE.Vector3(L.axisP[0], L.axisP[1], a.z)).applyAxisAngle(ax, L.angle).add(new THREE.Vector3(L.axisP[0], L.axisP[1], a.z));
+      b.z = topZ + 0.01;
+      this.dragA = a; this.dragB = b;
+      v.showGuides({ seg, a, b, kind: 'valley', z: topZ });
+      v.uniforms.uHi.value = 1;
+    } else if (m.kind === 'fold') {
       const seg = guideSegment(m);
       const A2 = this.anchor(m, step);
       const a = new THREE.Vector3(A2[0], A2[1], topZ + 0.004);
@@ -135,6 +157,7 @@ export class Player {
   }
 
   anchor(m, step) {
+    if (m.anchor) return m.anchor;
     if (step.from) return step.from;
     if (step.move) {
       // pull the move point to the moving faces' far edge so the arrow reads well
@@ -220,7 +243,7 @@ export class Player {
     const m = this.motions[this.i];
     this.view.guideOpacity(0);
     if (from === 0) sfx.swish();
-    const dur = (m.kind === 'pose' ? 1.3 : m.unfold ? 1.5 : 0.75) * (1 - from) + 0.12;
+    const dur = (m.kind === 'pose' ? 1.3 : m.unfold ? 1.5 : m.subs ? 0.55 * m.subs.length : m.collapse ? 1.4 : 0.75) * (1 - from) + 0.12;
     this.animate(from, 1, dur, () => {
       sfx.crease();
       if (navigator.vibrate) navigator.vibrate(12);

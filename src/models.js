@@ -5,6 +5,18 @@ const a = r2 / 2; // half diagonal of a unit square
 
 const airplaneW = 0.70711, aw = airplaneW / 2;
 
+
+// Crane geometry (square sheet, white side up). k = where the petal creases meet the midlines.
+const k = 0.5 - 0.5 * Math.tan(Math.PI / 8);
+const cT = [-0.25, -0.10355];
+const cLineL = [cT, [cT[0] - 0.3827, cT[1] + 1.9239]], cLineR = [cT, [cT[0] + 0.3827, cT[1] + 1.9239]];
+const cSL = [-0.457, 0.396], cSR = [-0.043, 0.396];
+const wedge = { L: [[0.01, 0], [-0.6, 0.61], [-0.6, -0.61]], B: [[0, 0.01], [-0.61, -0.6], [0.61, -0.6]], R: [[-0.01, 0], [0.6, 0.61], [0.6, -0.61]], T: [[0, -0.01], [-0.61, 0.6], [0.61, 0.6]] };
+const quad = (sx, sy) => [[0.001 * sx, 0.001 * sy], [0.6 * sx, 0.001 * sy], [0.6 * sx, 0.6 * sy], [0.001 * sx, 0.6 * sy]];
+const cP = [-0.25, 0.36];
+const cTip = [-0.446, 0.780], cQ = [cTip[0] + 0.09 * 0.423, cTip[1] - 0.09 * 0.906];
+const petal = (s) => [[s * 0.5, s * 0.5, s * k, 0, 'V'], [s * 0.5, s * 0.5, 0, s * k, 'V'], [s * k, 0, 0, s * k, 'V'], [s * k, 0, s * 0.5, -s * 0.5, 'V'], [0, s * k, -s * 0.5, s * 0.5, 'V'], [s * k, 0, s * 0.5, 0, 'F'], [0, s * k, 0, s * 0.5, 'F']];
+
 export const MODELS = [
   {
     id: 'dart',
@@ -129,10 +141,89 @@ export const MODELS = [
       { fold: 'valley', from: [0, -a], to: [0, a], text: 'Fold the bottom point up to the top point.' },
       { fold: 'valley', from: [0, a], to: [0, 0.39], sel: { region: [[-1, -1], [1.2, -1], [-1, 1.2]] }, text: 'Fold the tip back down. That is the head.' },
       { fold: 'mountain', from: [-0.2, 0], to: [0.2, 0], text: 'Fold in half backward.' },
-      { fold: 'valley', line: [[0, 0.03], [1, 1.03]], move: [0.02, 0.6], sel: { region: [[-1, -1], [1.2, -1], [-1, 1.2]] }, text: 'Fold the neck out to the side.' },
-      { pose: { y: -90, z: 90 }, text: 'Stand it up. Hello, swan.' },
+      { reverse: 'outside', line: [[0, 0.05], [1, 1.05]], move: [0.02, 0.6], sel: { flap: [0.01, 0.4] }, text: 'Outside reverse fold. Open the layers a little and wrap the neck around the outside so it points sideways.' },
+      { pose: { y: -90, z: 35 }, text: 'Stand it up. Hello, swan.' },
+    ],
+  },
+  {
+    id: 'crane',
+    name: 'Crane',
+    blurb: 'The classic. Square base, petal folds, reverse folds.',
+    level: 3,
+    color: '#f7f2e8', back: '#c8423a', pattern: 'plain',
+    paper: { start: 'front' },
+    steps: [
+      { fold: 'valley', from: [-0.5, 0.5], to: [0.5, -0.5], unfold: true, text: 'White side up. Fold corner to corner, then open it again.' },
+      { fold: 'valley', from: [0.5, 0.5], to: [-0.5, -0.5], unfold: true, text: 'Fold the other two corners together and open.' },
+      { turn: true, text: 'Turn it over.' },
+      { fold: 'valley', from: [0, -0.5], to: [0, 0.5], unfold: true, text: 'Fold in half edge to edge, then open.' },
+      { fold: 'valley', from: [-0.5, 0], to: [0.5, 0], unfold: true, text: 'Fold in half the other way and open.' },
+      { creases: [[-0.5, 0, 0.5, 0, 'M'], [0, -0.5, 0, 0.5, 'M'], [-0.5, 0.5, 0.5, -0.5, 'V'], [-0.5, -0.5, 0.5, 0.5, 'F']], fix: [0.3, 0.1], move: 'square', text: 'Push the creases together and the paper collapses into a small square. That is the square base.' },
+      { rotate: 135, text: 'Turn it so the open corners point down.' },
+      { creases: petal(1), fix: [-0.3, -0.1], arrow: [[-0.25, -0.05], [-0.25, 0.85]], move: 'petal', text: 'Petal fold. Lift the bottom corner of the top layer all the way up. The sides fold in under it.' },
+      { turn: true, text: 'Turn it over.' },
+      { creases: petal(-1), fix: [0.3, 0.1], arrow: [[-0.25, -0.05], [-0.25, 0.85]], move: 'petal', text: 'Petal fold this side too. This long diamond is the bird base.' },
+      { fold: 'valley', line: cLineL, move: cSL, sel: { region: wedge.R }, text: 'Fold the lower left edge of the top layer to the middle.' },
+      { fold: 'valley', line: cLineR, move: cSR, sel: { region: wedge.T }, text: 'Same on the right. The legs get thin.' },
+      { turn: true, text: 'Turn it over.' },
+      { fold: 'valley', line: cLineL, move: cSL, sel: { region: wedge.L }, text: 'Thin this side the same way, left first.' },
+      { fold: 'valley', line: cLineR, move: cSR, sel: { region: wedge.B }, text: 'And the right.' },
+      { reverse: 'inside', line: [cP, [cP[0] - 0.976, cP[1] - 0.216]], move: [-0.27, 0], sel: { region: quad(-1, 1) }, text: 'Inside reverse fold. Push the left leg up between the layers. That is the neck.' },
+      { reverse: 'inside', line: [cP, [cP[0] + 0.976, cP[1] - 0.216]], move: [-0.23, 0], sel: { region: quad(1, -1) }, text: 'Do the same with the right leg to make the tail.' },
+      { reverse: 'inside', line: [cQ, [cQ[0] - 0.924, cQ[1] + 0.383]], move: cTip, sel: { region: quad(-1, 1) }, text: 'Reverse fold the tip of the neck down. That is the head.' },
+      { fold: 'valley', line: [[-1, 0.42], [1, 0.42]], move: [-0.25, 0.8], sel: { region: [[-0.6, -0.6], [0.09, -0.6], [0.09, 0], [0, 0], [0, 0.09], [-0.6, 0.09]] }, angle: 80, text: 'Fold the front wing down.' },
+      { fold: 'mountain', line: [[-1, 0.42], [1, 0.42]], move: [-0.25, 0.8], sel: { region: [[0.6, 0.6], [-0.09, 0.6], [-0.09, 0], [0, 0], [0, -0.09], [0.6, -0.09]] }, angle: 80, text: 'Fold the back wing down to match.' },
+      { pose: { x: -90, z: 25 }, text: 'Stand it up. Your crane is done.' },
     ],
   },
 ];
 
+// The two bases are the first part of the crane, folded as their own lessons.
+const crane = MODELS.find((m) => m.id === 'crane');
+MODELS.push(
+  { id: 'squarebase', name: 'Square base', base: true, blurb: 'Half the models in origami start here.', level: 2, color: crane.color, back: crane.back, pattern: 'plain', paper: crane.paper,
+    steps: [...crane.steps.slice(0, 6), { rotate: 135, text: 'Turn it so the open corners point down. That is a square base.' }] },
+  { id: 'birdbase', name: 'Bird base', base: true, blurb: 'Two petal folds on a square base. Cranes and birds start here.', level: 3, color: crane.color, back: crane.back, pattern: 'plain', paper: crane.paper,
+    steps: crane.steps.slice(0, 10) },
+);
+
 export function getModel(id) { return MODELS.find((m) => m.id === id); }
+
+// Lessons: one new move at a time, from a first fold to the crane.
+export const LESSONS = [
+  { id: 'fox', title: 'Valley folds', learn: 'Fold the paper toward you. Every model starts here.' },
+  { id: 'dog', title: 'Fold to a line', learn: 'Line a corner up with a crease before you press.' },
+  { id: 'cup', title: 'One layer at a time', learn: 'Fold just the flap on top and leave the rest.' },
+  { id: 'dart', title: 'Crease first', learn: 'Fold, open, and use the crease as a guide.' },
+  { id: 'teller', title: 'Turn it over', learn: 'Flip the paper and keep folding the other side.' },
+  { id: 'helmet', title: 'Flaps and points', learn: 'Fold points up, out and back to shape a model.' },
+  { id: 'swan', title: 'Outside reverse fold', learn: 'Wrap a point around the outside to change its direction.' },
+  { id: 'squarebase', title: 'The square base', learn: 'Make the creases, then collapse them all at once.' },
+  { id: 'birdbase', title: 'Petal folds', learn: 'Lift a flap while its sides fold in under it.' },
+  { id: 'crane', title: 'Inside reverse folds', learn: 'Push points up between the layers. Then it is a crane.' },
+];
+
+// What kind of move a step is, for the "new move" note.
+export const MOVES = {
+  valley: ['Valley fold', 'The paper folds toward you and makes a V.'],
+  mountain: ['Mountain fold', 'The paper folds away from you, behind.'],
+  crease: ['Crease', 'Fold, press it flat, then open it again. The line guides a later fold.'],
+  layer: ['Top layer only', 'Fold just the flap on top. The layers under it stay put.'],
+  turn: ['Turn over', 'Flip the paper over like a pancake.'],
+  part: ['Part fold', 'Fold only part of the way, to give the model shape.'],
+  square: ['Collapse', 'All the creases fold at once and the paper drops into shape.'],
+  petal: ['Petal fold', 'A flap lifts up while both its sides fold in underneath.'],
+  reverse: ['Inside reverse fold', 'The point turns inside out and slides up between the layers.'],
+  outside: ['Outside reverse fold', 'The layers open and wrap around the point from the outside.'],
+};
+
+export function moveOf(step) {
+  if (step.reverse) return step.reverse === 'outside' ? 'outside' : 'reverse';
+  if (step.creases) return step.move === 'petal' ? 'petal' : 'square';
+  if (step.turn) return 'turn';
+  if (!step.fold) return null;
+  if (step.unfold) return 'crease';
+  if ((step.angle ?? 180) < 180) return 'part';
+  if (step.sel && (step.sel.top != null || step.sel.bottom != null)) return 'layer';
+  return step.fold === 'mountain' ? 'mountain' : 'valley';
+}

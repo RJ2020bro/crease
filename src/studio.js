@@ -46,6 +46,7 @@ export class Studio {
   }
 
   drawSheet(hi) {
+    if (this._creaseFor !== this.sheet) { this._creaseFor = this.sheet; this.view.setCreases(this.sheet.faces); }
     this.view.draw(this.sheet.faces, new Map(this.sheet.faces.map((f) => [f.id, f.W])), { hi });
     this.drawSnaps();
   }

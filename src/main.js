@@ -1,7 +1,7 @@
 import { View } from './view.js';
 import { Player } from './player.js';
 import { Studio } from './studio.js';
-import { MODELS, getModel } from './models.js';
+import { MODELS, getModel, LESSONS, MOVES, moveOf } from './models.js';
 import { store, encodeModel, decodeModel, validate } from './store.js';
 import { build } from './paper.js';
 import { unlock, soundOn, setSound, sfx } from './sound.js';
@@ -56,7 +56,7 @@ paintSound();
 addEventListener('pointerdown', unlock, { once: true });
 
 // ---------- thumbnails ----------
-const THUMB_V = 'crease-thumbs-9';
+const THUMB_V = 'crease-thumbs-10';
 let thumbs = {};
 try { thumbs = JSON.parse(localStorage.getItem(THUMB_V)) || {}; } catch {}
 function makeThumbs() {
@@ -82,8 +82,22 @@ function makeThumbs() {
 function renderHome() {
   const done = store.done();
   $('heroArt').innerHTML = ['dart', 'fox', 'cup'].map((id, k) => thumbs[id] ? `<img src="${thumbs[id]}" alt="" style="--k:${k}">` : '').join('');
-  $('doneCount').textContent = done.size ? `${[...done].filter((id) => getModel(id)).length} of ${MODELS.length} folded` : `${MODELS.length} to fold`;
-  $('grid').innerHTML = MODELS.map((m) => `
+  const grid = MODELS.filter((m) => !m.base);
+  $('doneCount').textContent = done.size ? `${[...done].filter((id) => grid.some((m) => m.id === id)).length} of ${grid.length} folded` : `${grid.length} to fold`;
+  // lesson path
+  const nextLesson = LESSONS.findIndex((l) => !done.has(l.id));
+  $('lessonCount').textContent = nextLesson < 0 ? 'All done' : `${LESSONS.filter((l) => done.has(l.id)).length} of ${LESSONS.length}`;
+  $('lessons').innerHTML = LESSONS.map((l, k) => {
+    const m = getModel(l.id);
+    const state = done.has(l.id) ? 'done' : k === nextLesson ? 'now' : '';
+    return `<button class="lesson ${state}" data-id="${l.id}">
+      <span class="num">${state === 'done' ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : k + 1}</span>
+      <span class="lt"><b>${esc(l.title)}</b><small>${esc(l.learn)}</small><em>${esc(m.name)}</em></span>
+      <span class="lp" style="--tint:${tint(m.color === '#fbf8f2' || m.color === '#f7f2e8' ? m.back : m.color)}">${thumbs[m.id] ? `<img src="${thumbs[m.id]}" alt="" loading="lazy">` : ''}</span>
+    </button>`;
+  }).join('');
+  $('lessons').querySelectorAll('.lesson').forEach((c) => (c.onclick = () => go('#/fold/' + c.dataset.id)));
+  $('grid').innerHTML = grid.map((m) => `
     <button class="card" data-id="${m.id}" style="--tint:${tint(m.color === '#fbf8f2' ? m.back : m.color)}">
       <div class="pic">${thumbs[m.id] ? `<img src="${thumbs[m.id]}" alt="" loading="lazy">` : ''}</div>
       ${done.has(m.id) ? '<span class="badge">Folded</span>' : ''}
@@ -107,7 +121,7 @@ function renderHome() {
 
 $('startBtn').onclick = () => {
   const done = store.done();
-  const next = MODELS.find((m) => !done.has(m.id)) || MODELS[0];
+  const next = LESSONS.find((l) => !done.has(l.id)) || LESSONS[0];
   go('#/fold/' + next.id);
 };
 $('makeBtn').onclick = $('makeBtn2').onclick = () => go('#/make');
@@ -121,6 +135,12 @@ const player = new Player(view, {
     $('stepNum').textContent = `Step ${i + 1} of ${n}`;
     $('prog').innerHTML = Array.from({ length: n }, (_, k) => `<i class="${k < i ? 'on' : ''}"></i>`).join('');
     $('say').textContent = step.text || (m.kind === 'turn' ? 'Turn it over.' : 'Fold along the dashed line.');
+    // name a move the first time it shows up in this model
+    const mv = moveOf(step);
+    const first = mv && current && !current.custom && current.steps.findIndex((x) => moveOf(x) === mv) === i;
+    const showMove = first && (mv !== 'valley' || i === 0);
+    $('moveTag').classList.toggle('hide', !showMove);
+    if (showMove) { $('moveName').textContent = MOVES[mv][0]; $('moveWhat').textContent = MOVES[mv][1]; }
     const drag = m.kind === 'fold' || m.kind === 'turn';
     $('hint').classList.toggle('hide', !drag || i > 2);
     $('hintText').textContent = m.kind === 'turn' ? 'Swipe sideways to turn the paper over.' : step.fold === 'mountain' ? 'Drag along the arrow. This one folds behind.' : 'Drag the paper along the arrow.';
@@ -135,8 +155,10 @@ const player = new Player(view, {
     if (!m.custom) store.markDone(m.id);
     $('doneTitle').textContent = `Your ${m.name.toLowerCase()} is folded.`;
     $('doneSub').textContent = m.custom ? 'Nice work. Drag to look around it.' : m.blurb;
-    const idx = MODELS.findIndex((x) => x.id === m.id);
-    const next = idx >= 0 ? MODELS[(idx + 1) % MODELS.length] : null;
+    const li = LESSONS.findIndex((x) => x.id === m.id);
+    const grid = MODELS.filter((x) => !x.base);
+    const idx = grid.findIndex((x) => x.id === m.id);
+    const next = li >= 0 && li < LESSONS.length - 1 ? getModel(LESSONS[li + 1].id) : idx >= 0 ? grid[(idx + 1) % grid.length] : null;
     $('nextBtn').textContent = next && !m.custom ? `Next: ${next.name}` : 'All models';
     $('nextBtn').onclick = () => (next && !m.custom ? go('#/fold/' + next.id) : go('#/'));
     fitPanel();

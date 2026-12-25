@@ -1,10 +1,12 @@
 // Three.js view of the sheet: paper material, soft light, guides, camera.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { paperTextures } from './look.js';
+import { paperTextures, drawCreases } from './look.js';
 
 const UP = new THREE.Vector3(0, 0, 1);
 const LIFT = 0.0012;
+const THICK = 0.0011; // paper thickness, a little under the gap between layers
+function polyArea(p) { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a / 2; }
 
 export class View {
   constructor(canvas, opts = {}) {
@@ -74,7 +76,7 @@ export class View {
     this.root.add(this.mesh);
 
     this.lineGeo = new THREE.BufferGeometry();
-    this.lines = new THREE.LineSegments(this.lineGeo, new THREE.LineBasicMaterial({ color: 0x3a2c22, transparent: true, opacity: 0.32 }));
+    this.lines = new THREE.LineSegments(this.lineGeo, new THREE.LineBasicMaterial({ color: 0x3a2c22, transparent: true, opacity: 0.2 }));
     this.lines.frustumCulled = false;
     this.root.add(this.lines);
 
@@ -135,6 +137,28 @@ export class View {
     this.dirty();
   }
 
+  // creases: every face edge that is not on the sheet's outer border
+  setCreases(faces) {
+    if (!this.mat.map || !this.mat.map.userData) return;
+    const w = this.sheetW || 1, h = this.sheetH || 1;
+    const seen = new Set();
+    const segs = [];
+    const onBorder = (p) => Math.abs(Math.abs(p[0]) - w / 2) < 1e-6 || Math.abs(Math.abs(p[1]) - h / 2) < 1e-6;
+    const kq = (p) => `${p[0].toFixed(4)},${p[1].toFixed(4)}`;
+    for (const f of faces) {
+      for (let k = 0; k < f.poly.length; k++) {
+        const a = f.poly[k], b = f.poly[(k + 1) % f.poly.length];
+        if (onBorder(a) && onBorder(b) && (Math.abs(a[0] - b[0]) < 1e-6 || Math.abs(a[1] - b[1]) < 1e-6)) continue;
+        const key = [kq(a), kq(b)].sort().join('|');
+        if (seen.has(key)) continue;
+        seen.add(key); segs.push([a, b]);
+      }
+    }
+    drawCreases(this.mat.map, segs, w, h);
+    drawCreases(this.uniforms.backMap.value, segs, w, h);
+    this.dirty();
+  }
+
   resize() {
     const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight;
     this.w = w; this.h = h;
@@ -162,7 +186,7 @@ export class View {
     const P = opts.pose || null;
     const hi = opts.hi;
     let tris = 0, segs = 0;
-    for (const f of faces) { tris += f.poly.length - 2; segs += f.poly.length; }
+    for (const f of faces) { tris += f.poly.length - 2 + 2 * f.poly.length; segs += f.poly.length; }
     if (tris * 3 > this.cap) {
       this.cap = Math.ceil(tris * 3 * 1.5) + 64;
       this.pos = new Float32Array(this.cap * 3);
@@ -205,6 +229,25 @@ export class View {
         i3 += 3; i2 += 2; i1 += 1;
       };
       for (let k = 1; k < wp.length - 1; k++) { put(0); put(k); put(k + 1); }
+      // paper thickness: a thin wall along every edge, so stacks read as layers of real paper
+      const sgn = Math.sign(polyArea(f.poly)) || 1;
+      for (let k = 0; k < wp.length; k++) {
+        const a = wp[k], b = wp[(k + 1) % wp.length];
+        const ex = b[0] - a[0], ey = b[1] - a[1], ez = b[2] - a[2];
+        // outward = edge x normal (for counter-clockwise polygons)
+        let ox = (ey * nn.z - ez * nn.y) * sgn, oy = (ez * nn.x - ex * nn.z) * sgn, oz = (ex * nn.y - ey * nn.x) * sgn;
+        const ol = Math.hypot(ox, oy, oz) || 1; ox /= ol; oy /= ol; oz /= ol;
+        const pa = f.poly[k], pb = f.poly[(k + 1) % wp.length];
+        const T = THICK;
+        const q = [[a, pa, 0], [b, pb, 0], [b, pb, 1], [a, pa, 0], [b, pb, 1], [a, pa, 1]];
+        for (const [pt, pp, d] of q) {
+          this.pos[i3] = pt[0] - nn.x * T * d; this.pos[i3 + 1] = pt[1] - nn.y * T * d; this.pos[i3 + 2] = pt[2] + lift - nn.z * T * d;
+          this.nor[i3] = ox; this.nor[i3 + 1] = oy; this.nor[i3 + 2] = oz;
+          this.uv[i2] = (pp[0] + w / 2) / w; this.uv[i2 + 1] = (pp[1] + h / 2) / h;
+          this.hiA[i1] = isHi;
+          i3 += 3; i2 += 2; i1 += 1;
+        }
+      }
       for (let k = 0; k < wp.length; k++) {
         const a = wp[k], b = wp[(k + 1) % wp.length];
         const o = 0.0003;

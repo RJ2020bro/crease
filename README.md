@@ -6,14 +6,15 @@ Fold paper on your screen. Pick a model, drag the paper along the arrow, and it 
 
 ## What's in it
 
-- **Seven models:** paper plane, cup, puppy, fox, fortune teller, samurai helmet, swan.
+- **Ten lessons**, one new move each, from a first valley fold to the crane: valley folds, folding to a line, top layer only, crease first, turn over, flaps, outside reverse fold, the square base, petal folds, inside reverse folds. The first time a model uses a move, the step names it and says what it does.
+- **Models:** paper plane, cup, puppy, fox, fortune teller, samurai helmet, swan, crane, plus the square base and bird base as their own lessons.
 - **Fold with your finger.** Each step shows the fold line (dashes for valley, dash-dot for mountain) and an arrow. Drag the paper and the fold follows you; let go past halfway and it finishes. "Fold it for me" plays the step.
 - **Make your own.** Start a blank sheet, drag any corner or edge dot onto another dot, and it folds there. Pick valley or mountain, all layers or just the top flap, crease-only, turn over, rotate. Folds save on the device as you go. Share a link (the whole model lives in the link) or download a `.crease.json` file.
 - **From a picture or written steps.** Add a photo of a diagram and/or paste the steps. Claude reads them and folds a sheet one step at a time, seeing the paper after every fold, so every step it keeps really folds. It needs your own Anthropic API key, which stays in your browser and is sent only to Anthropic. You can also just pin the picture next to a blank sheet and fold along by hand.
 
 ## Limits, plainly
 
-The paper engine does flat folds: valley, mountain, fold-and-unfold, top-flap folds, turn over, rotate, and partial folds at the end (like plane wings). It does not do squash, petal, reverse or sink folds, so models that need them (the crane, the jumping frog) are not in the library, and imported instructions that use them come out as the closest flat fold, with a note saying which steps.
+The paper engine does valley, mountain, fold-and-unfold, top-flap folds, turn over, rotate, inside and outside reverse folds, crease-pattern collapses (square base, petal folds) and partial folds at the end (like plane and crane wings). Collapses work out the layer order with a small solver, so the paper never passes through itself. Sink folds are not supported. The blank-sheet editor and picture import still make only plain folds. When a crane spreads its wings, the paper on its back opens up; the app shows that as rigid panels, so there is a small gap on the back between the wings.
 
 ## How it works
 
