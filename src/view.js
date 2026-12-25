@@ -1,6 +1,7 @@
 // Three.js view of the sheet: paper material, soft light, guides, camera.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { bendPoint } from './bend.js';
 import { paperTextures, drawCreases , woodTexture, matTexture } from './look.js';
 
 const UP = new THREE.Vector3(0, 0, 1);
@@ -201,10 +202,11 @@ export class View {
     const B = opts.bend;
     // subdivision of bending faces: finer when few faces bend, coarser for thick stacks (keeps phones fast)
     let fanTris = 0;
-    if (B) for (const f of faces) if (B.amt.has(f.id)) fanTris += f.poly.length - 2;
-    const BN = B ? Math.max(2, Math.min(7, Math.floor(Math.sqrt(900 / Math.max(1, fanTris))))) : 1;
+    if (B) for (const f of faces) if (B.sign.has(f.id)) fanTris += f.poly.length - 2;
+    const budget = this.phone ? 1000 : 3000, maxN = this.phone ? 8 : 12;
+    const BN = B ? Math.max(2, Math.min(maxN, Math.floor(Math.sqrt(budget / Math.max(1, fanTris))))) : 1;
     for (const f of faces) {
-      if (B && B.amt.has(f.id)) { tris += (f.poly.length - 2) * BN * BN + 2 * f.poly.length * BN; segs += f.poly.length * BN; }
+      if (B && B.sign.has(f.id)) { tris += (f.poly.length - 2) * BN * BN + 2 * f.poly.length * BN; segs += f.poly.length * BN; }
       else { tris += f.poly.length - 2 + 2 * f.poly.length; segs += f.poly.length; }
     }
     if (tris * 3 > this.cap) {
@@ -233,69 +235,71 @@ export class View {
       nm.setFromMatrix4(m);
       n.set(0, 0, 1).applyMatrix3(nm).normalize();
       const wp = f.poly.map((p) => { v.set(p[0], p[1], 0).applyMatrix4(m); if (v.z < minZ) minZ = v.z; return [v.x, v.y, v.z]; });
-      const bend = B && B.amt.has(f.id) ? { W: mats.get(f.id), a: B.amt.get(f.id) } : null;
+      const bend = B && B.sign.has(f.id) ? { e: mats.get(f.id).elements, sg: B.sign.get(f.id) } : null;
       all.push({ f, wp, n: n.clone(), bend });
     }
     const lift = LIFT - (isFinite(minZ) ? minZ : 0);
     this.lift = lift;
     let i3 = 0, i2 = 0, i1 = 0, l3 = 0;
-    // a flap in mid-fold bends: points far from the crease trail behind, like real paper does
-    const bendPt = (W, a, x, y) => {
-      v.set(x, y, 0).applyMatrix4(W);
-      const px = v.x - B.p[0], py = v.y - B.p[1], pz = v.z - B.z;
-      const dx = B.d[0], dy = B.d[1];
-      const along = px * dx + py * dy;
-      const rx = px - along * dx, ry = py - along * dy, rz = pz; // offset from the axis
-      const dist = Math.hypot(rx, ry, rz);
-      const k = Math.min(1, dist / B.dmax);
-      const ang = a * k * k;
-      const c = Math.cos(ang), sn = Math.sin(ang);
-      // rotate (rx,ry,rz) about axis (dx,dy,0): v' = v c + (k x v) s  (v is perpendicular to k)
-      const cx = dy * rz, cy = -dx * rz, cz = dx * ry - dy * rx;
-      const ox = B.p[0] + along * dx + rx * c + cx * sn, oy = B.p[1] + along * dy + ry * c + cy * sn, oz = B.z + rz * c + cz * sn;
-      v.set(ox, oy, oz);
-      if (P) v.applyMatrix4(P);
-      return [v.x, v.y, v.z];
+    // a flap in mid-move bends like paper (bend.js); the pose turns the result for display
+    const bo = new Float64Array(6);
+    const PN = P ? new THREE.Matrix3().setFromMatrix4(P) : null, pe = P ? P.elements : null, pne = PN ? PN.elements : null;
+    const bendXY = (bd, x, y, dst, di) => {
+      bendPoint(B, bd.e, bd.sg, x, y, bo);
+      let X = bo[0], Y = bo[1], Z = bo[2], NX = bo[3], NY = bo[4], NZ = bo[5];
+      if (P) {
+        const x2 = pe[0] * X + pe[4] * Y + pe[8] * Z + pe[12], y2 = pe[1] * X + pe[5] * Y + pe[9] * Z + pe[13], z2 = pe[2] * X + pe[6] * Y + pe[10] * Z + pe[14];
+        X = x2; Y = y2; Z = z2;
+        const a2 = pne[0] * NX + pne[3] * NY + pne[6] * NZ, b2 = pne[1] * NX + pne[4] * NY + pne[7] * NZ, c2 = pne[2] * NX + pne[5] * NY + pne[8] * NZ;
+        NX = a2; NY = b2; NZ = c2;
+      }
+      dst[di] = X; dst[di + 1] = Y; dst[di + 2] = Z; dst[di + 3] = NX; dst[di + 4] = NY; dst[di + 5] = NZ;
     };
+    let grid = new Float64Array(6 * 64);
     for (const { f, wp, n: nn, bend } of all) {
       const isHi = hi && hi.has(f.id) ? 1 : 0;
       if (bend) {
-        const pp = f.poly, sgn = Math.sign(polyArea(pp)) || 1;
-        const tri = (A, Bq, C) => {
-          const q = [A, Bq, C].map((x) => bendPt(bend.W, bend.a, x[0], x[1]));
-          const ux = q[1][0] - q[0][0], uy = q[1][1] - q[0][1], uz = q[1][2] - q[0][2];
-          const wx = q[2][0] - q[0][0], wy = q[2][1] - q[0][1], wz = q[2][2] - q[0][2];
-          let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
-          const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+        const pp = f.poly;
+        const nv = ((BN + 1) * (BN + 2)) / 2;
+        if (grid.length < nv * 6) grid = new Float64Array(nv * 6);
+        const gi = (i, j) => (i * (2 * BN + 3 - i)) / 2 + j; // index of grid point (i, j), i + j <= BN
+        const emit = (k, A, Bq, C, i, j) => {
+          const o = gi(i, j) * 6;
           // keep the same facing as the flat face (front/back texture choice depends on winding)
-          if (nx * nn.x + ny * nn.y + nz * nn.z < 0) { nx = -nx; ny = -ny; nz = -nz; }
-          for (let k = 0; k < 3; k++) {
-            const src = [A, Bq, C][k];
-            this.pos[i3] = q[k][0]; this.pos[i3 + 1] = q[k][1]; this.pos[i3 + 2] = q[k][2] + lift;
-            this.nor[i3] = nx; this.nor[i3 + 1] = ny; this.nor[i3 + 2] = nz;
-            this.uv[i2] = (src[0] + w / 2) / w; this.uv[i2 + 1] = (src[1] + h / 2) / h;
-            this.hiA[i1] = isHi;
-            i3 += 3; i2 += 2; i1 += 1;
-          }
+          const fl = grid[o + 3] * nn.x + grid[o + 4] * nn.y + grid[o + 5] * nn.z < 0 ? -1 : 1;
+          this.pos[i3] = grid[o]; this.pos[i3 + 1] = grid[o + 1]; this.pos[i3 + 2] = grid[o + 2] + lift;
+          this.nor[i3] = grid[o + 3] * fl; this.nor[i3 + 1] = grid[o + 4] * fl; this.nor[i3 + 2] = grid[o + 5] * fl;
+          const u = i / BN, vv = j / BN;
+          const sx = A[0] + (Bq[0] - A[0]) * u + (C[0] - A[0]) * vv, sy = A[1] + (Bq[1] - A[1]) * u + (C[1] - A[1]) * vv;
+          this.uv[i2] = (sx + w / 2) / w; this.uv[i2 + 1] = (sy + h / 2) / h;
+          this.hiA[i1] = isHi;
+          i3 += 3; i2 += 2; i1 += 1;
+          void k;
         };
-        const L = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
         for (let k = 1; k < pp.length - 1; k++) {
           const A = pp[0], Bq = pp[k], C = pp[k + 1];
-          // split the fan triangle into BN x BN small ones
-          const at = (i, j) => { const u = i / BN, vv = j / BN; return [A[0] + (Bq[0] - A[0]) * u + (C[0] - A[0]) * vv, A[1] + (Bq[1] - A[1]) * u + (C[1] - A[1]) * vv]; };
+          // split the fan triangle into BN x BN small ones, bending each grid point once
+          for (let i = 0; i <= BN; i++) for (let j = 0; j <= BN - i; j++) {
+            const u = i / BN, vv = j / BN;
+            bendXY(bend, A[0] + (Bq[0] - A[0]) * u + (C[0] - A[0]) * vv, A[1] + (Bq[1] - A[1]) * u + (C[1] - A[1]) * vv, grid, gi(i, j) * 6);
+          }
           for (let i = 0; i < BN; i++) for (let j = 0; j < BN - i; j++) {
-            tri(at(i, j), at(i + 1, j), at(i, j + 1));
-            if (i + j < BN - 1) tri(at(i + 1, j), at(i + 1, j + 1), at(i, j + 1));
+            emit(0, A, Bq, C, i, j); emit(1, A, Bq, C, i + 1, j); emit(2, A, Bq, C, i, j + 1);
+            if (i + j < BN - 1) { emit(0, A, Bq, C, i + 1, j); emit(1, A, Bq, C, i + 1, j + 1); emit(2, A, Bq, C, i, j + 1); }
           }
         }
-        void sgn;
+        // outline along the bent edges
+        const ea = new Float64Array(6), eb = new Float64Array(6);
         for (let k = 0; k < pp.length; k++) {
           const a = pp[k], b = pp[(k + 1) % pp.length];
-          for (let j = 0; j < BN; j++) {
-            const qa = bendPt(bend.W, bend.a, ...L(a, b, j / BN)), qb = bendPt(bend.W, bend.a, ...L(a, b, (j + 1) / BN));
-            const o = 0.0003;
-            this.lpos[l3++] = qa[0] + nn.x * o; this.lpos[l3++] = qa[1] + nn.y * o; this.lpos[l3++] = qa[2] + lift + nn.z * o;
-            this.lpos[l3++] = qb[0] + nn.x * o; this.lpos[l3++] = qb[1] + nn.y * o; this.lpos[l3++] = qb[2] + lift + nn.z * o;
+          bendXY(bend, a[0], a[1], ea, 0);
+          for (let j = 1; j <= BN; j++) {
+            const t = j / BN;
+            bendXY(bend, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, eb, 0);
+            const o = 0.0003, fl = ea[3] * nn.x + ea[4] * nn.y + ea[5] * nn.z < 0 ? -o : o;
+            this.lpos[l3++] = ea[0] + ea[3] * fl; this.lpos[l3++] = ea[1] + ea[4] * fl; this.lpos[l3++] = ea[2] + lift + ea[5] * fl;
+            this.lpos[l3++] = eb[0] + eb[3] * fl; this.lpos[l3++] = eb[1] + eb[4] * fl; this.lpos[l3++] = eb[2] + lift + eb[5] * fl;
+            ea.set(eb);
           }
         }
         continue;
