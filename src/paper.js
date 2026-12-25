@@ -5,7 +5,7 @@ import { Matrix4, Vector3 } from 'three';
 import { area, centroid, splitBy, overlap, insideConvex, segShare, clipLine } from './geom.js';
 import { collapseStep } from './collapse.js';
 
-export const LAYER = 0.0016; // gap between stacked layers, in sheet widths
+export const LAYER = 0.0011; // gap between stacked layers, in sheet widths
 
 const tmp = new Vector3();
 

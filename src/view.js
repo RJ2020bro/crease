@@ -5,7 +5,7 @@ import { paperTextures, drawCreases } from './look.js';
 
 const UP = new THREE.Vector3(0, 0, 1);
 const LIFT = 0.0012;
-const THICK = 0.0011; // paper thickness, a little under the gap between layers
+const THICK = 0.001; // paper thickness, a little under the gap between layers
 function polyArea(p) { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a / 2; }
 
 export class View {
@@ -96,7 +96,7 @@ export class View {
     c.minPolarAngle = 0;
     c.maxPolarAngle = Math.PI * 0.47;
     c.minDistance = 0.6;
-    c.maxDistance = 8;
+    c.maxDistance = 30;
     c.addEventListener('change', () => this.dirty());
 
     this.inset = { bottom: 0, left: 0, top: 0 };
@@ -167,7 +167,7 @@ export class View {
     this.dirty();
   }
 
-  setInset(inset) { Object.assign(this.inset, inset); this.applyInset(); this.refit(); }
+  setInset(inset, smooth) { Object.assign(this.inset, inset); this.applyInset(); this.refit(!smooth); }
 
   applyInset() {
     const { w, h } = this;
@@ -287,7 +287,6 @@ export class View {
     const visH = Math.max(120, h - B - T), visW = Math.max(120, w - L);
     const tanV = Math.tan(vfov / 2) * (visH / fh);
     const tanH = Math.tan(vfov / 2) * (fw / fh) * (visW / fw);
-    const dist = (r * 1.18) / Math.min(tanV, tanH);
     this.fit.from = { target: this.controls.target.clone(), pos: this.camera.position.clone() };
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
     if (azimuth !== null || !isFinite(dir.x) || this.fit.reset) {
@@ -295,6 +294,20 @@ export class View {
       dir.set(Math.cos(az) * Math.sin(tilt), Math.sin(az) * Math.sin(tilt), Math.cos(tilt));
       this.fit.reset = false;
     }
+    // fit the box's corners (not its bounding sphere) inside the visible window
+    const right = new THREE.Vector3().crossVectors(this.camera.up, dir);
+    if (right.lengthSq() < 1e-6) right.set(1, 0, 0);
+    right.normalize();
+    const vup = new THREE.Vector3().crossVectors(dir, right).normalize();
+    const pad = 1.12;
+    let dist = 0;
+    const c = new THREE.Vector3();
+    for (let k = 0; k < 8; k++) {
+      c.set(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z).sub(center);
+      const x = Math.abs(c.dot(right)) * pad, y = Math.abs(c.dot(vup)) * pad, z = c.dot(dir);
+      dist = Math.max(dist, z + x / tanH, z + y / tanV);
+    }
+    dist = Math.max(dist, r * 1.05 + 0.05);
     this.fit.to = { target: center, pos: center.clone().add(dir.multiplyScalar(dist)) };
     this.fit.t = instant ? 1 : 0;
     if (instant) { this.controls.target.copy(center); this.camera.position.copy(this.fit.to.pos); this.controls.update(); }
@@ -302,7 +315,7 @@ export class View {
     this.dirty();
   }
 
-  refit() { if (this.lastBox) this.frameTo(this.lastBox, { instant: true }); }
+  refit(instant = true) { if (this.lastBox) this.frameTo(this.lastBox, { instant }); }
 
   resetView() { this.fit.reset = true; }
 

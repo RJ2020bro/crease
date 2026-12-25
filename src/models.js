@@ -142,7 +142,8 @@ export const MODELS = [
       { fold: 'valley', from: [0, a], to: [0, 0.39], sel: { region: [[-1, -1], [1.2, -1], [-1, 1.2]] }, text: 'Fold the tip back down. That is the head.' },
       { fold: 'mountain', from: [-0.2, 0], to: [0.2, 0], text: 'Fold in half backward.' },
       { reverse: 'outside', line: [[0, 0.05], [1, 1.05]], move: [0.02, 0.6], sel: { flap: [0.01, 0.4] }, text: 'Outside reverse fold. Open the layers a little and wrap the neck around the outside so it points sideways.' },
-      { pose: { y: -90, z: 35 }, text: 'Stand it up. Hello, swan.' },
+      { reverse: 'outside', line: [[0.4, 0.066], [0.5, -0.034]], move: [0.48, 0.066], sel: { flap: [0.47, 0.066] }, text: 'One more outside reverse fold at the top of the neck makes the head.' },
+      { pose: { x: 90, y: -90, z: -25 }, text: 'Stand it up. Hello, swan.' },
     ],
   },
   {
@@ -173,7 +174,7 @@ export const MODELS = [
       { reverse: 'inside', line: [cQ, [cQ[0] - 0.924, cQ[1] + 0.383]], move: cTip, sel: { region: quad(-1, 1) }, text: 'Reverse fold the tip of the neck down. That is the head.' },
       { fold: 'valley', line: [[-1, 0.42], [1, 0.42]], move: [-0.25, 0.8], sel: { region: [[-0.6, -0.6], [0.09, -0.6], [0.09, 0], [0, 0], [0, 0.09], [-0.6, 0.09]] }, angle: 80, text: 'Fold the front wing down.' },
       { fold: 'mountain', line: [[-1, 0.42], [1, 0.42]], move: [-0.25, 0.8], sel: { region: [[0.6, 0.6], [-0.09, 0.6], [-0.09, 0], [0, 0], [0, -0.09], [0.6, -0.09]] }, angle: 80, text: 'Fold the back wing down to match.' },
-      { pose: { x: -90, z: 25 }, text: 'Stand it up. Your crane is done.' },
+      { pose: { x: 90, z: -30 }, text: 'Stand it up. Your crane is done.' },
     ],
   },
 ];

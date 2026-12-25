@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/youngserif.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face { font-family: 'Young Serif'; src: url(fonts/youngserif.woff2) format('woff2'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'Atkinson'; src: url(fonts/atkinson-400.woff2) format('woff2'); font-weight: 400; font-display: swap; }
@@ -71,16 +71,17 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 400; letter-spacing: -.01em
 @media (min-width: 820px) {
   .hero { min-height: 330px; padding-right: 46%; }
   .hero-art { display: block; position: absolute; right: 0; top: 10px; width: 44%; height: 330px; }
-  .hero-art img { position: absolute; width: 56%; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); }
+  .hero-art img { position: absolute; height: 58%; width: auto; aspect-ratio: 1; object-fit: cover; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); }
   .hero-art img:nth-child(1) { left: 2%; top: 30px; transform: rotate(-6deg); background: #dbe3f0; }
   .hero-art img:nth-child(2) { right: 0; top: 0; transform: rotate(5deg); background: #f3e0d4; }
-  .hero-art img:nth-child(3) { left: 26%; top: 130px; transform: rotate(-1deg); background: #d6e8e4; z-index: 1; }
+  .hero-art img:nth-child(3) { left: 24%; top: 128px; transform: rotate(-1deg); background: #d6e8e4; z-index: 1; }
 }
 .sec { margin-top: 34px; }
 .sec-h { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14px; }
 .sec-h h2 { font-size: 26px; }
 .sec-h span { color: var(--muted); font-size: 15px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 14px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+@media (max-width: 360px) { .grid { grid-template-columns: 1fr 1fr; gap: 10px; } .card h3 { font-size: 17px; } .card .txt { padding: 10px 11px 12px; } .card .meta { font-size: 13px; } }
 @media (min-width: 700px) { .grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; } }
 .card { position: relative; text-align: left; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; display: flex; flex-direction: column; transition: transform .15s; }
 .card:active { transform: scale(.98); }
@@ -101,11 +102,12 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 400; letter-spacing: -.01em
 .lesson .lt { display: grid; gap: 2px; min-width: 0; }
 .lesson .lt b { font-family: var(--serif); font-size: 19px; font-weight: 400; line-height: 1.15; }
 .lesson .lt small { color: var(--muted); font-size: 14px; line-height: 1.3; }
-.lesson .lt em { font-style: normal; font-size: 13px; font-weight: 700; color: var(--accent); margin-top: 2px; }
+.lesson .lt em { font-style: normal; font-size: 13px; font-weight: 700; color: var(--accent-dk); margin-top: 2px; }
 .lesson .lp { width: 76px; height: 64px; border-radius: 12px; overflow: hidden; background: var(--tint, #efe6d8); }
 .lesson .lp img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 360px) { .lesson { grid-template-columns: 32px 1fr 58px; gap: 10px; padding: 11px 10px 11px 11px; } .lesson .num { width: 32px; height: 32px; font-size: 15px; } .lesson .lp { width: 58px; height: 54px; } .lesson .lt b { font-size: 18px; } }
 .movetag { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; margin: 10px 0 -2px; padding: 8px 12px; border-radius: 12px; background: #fbeee6; font-size: 14px; color: var(--ink); }
-.movetag b { color: var(--accent); font-size: 13px; letter-spacing: .02em; text-transform: uppercase; }
+.movetag b { color: var(--accent-dk); font-size: 13px; letter-spacing: .02em; text-transform: uppercase; }
 .dots { display: inline-flex; gap: 3px; }
 .dots i { width: 7px; height: 7px; border-radius: 2px; background: var(--line); transform: rotate(45deg); }
 .dots i.on { background: var(--ink); }
@@ -133,7 +135,7 @@ footer { margin-top: 44px; color: var(--muted); font-size: 14px; display: flex; 
 .round:active { transform: scale(.94); }
 .panel { position: fixed; z-index: 6; left: 10px; right: 10px; bottom: calc(var(--sab) + 10px); background: var(--card); border-radius: 22px; box-shadow: 0 18px 40px -16px rgba(60,40,20,.4), 0 2px 8px -2px rgba(60,40,20,.15); padding: 16px 16px 14px; }
 @media (min-width: 900px) { .panel { left: 22px; right: auto; bottom: 22px; width: 380px; } }
-.stepline { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 14px; font-weight: 700; letter-spacing: .01em; }
+.stepline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; color: var(--muted); font-size: 14px; font-weight: 700; letter-spacing: .01em; }
 .prog { flex: 1; display: flex; gap: 3px; max-width: 200px; }
 .prog i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
 .prog i.on { background: var(--accent); }
@@ -152,10 +154,15 @@ footer { margin-top: 44px; color: var(--muted); font-size: 14px; display: flex; 
 .seg { display: inline-flex; background: var(--bg2); border-radius: 12px; padding: 3px; gap: 2px; }
 .seg button { height: 38px; padding: 0 10px; border-radius: 9px; font-size: 15px; font-weight: 700; color: var(--muted); white-space: nowrap; }
 .seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
-.seg button.on.v { color: var(--accent); }
+.seg button.on.v { color: var(--accent-dk); }
 .seg button.on.m { color: var(--blue); }
 .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .tools + .tools { margin-top: 10px; }
+#studioPanel .tools .seg { flex: 1 1 auto; }
+#studioPanel .tools .seg button { flex: 1; }
+#studioPanel .tools:last-of-type .tool { flex: 1 1 auto; }
+#studioPanel .tool { padding: 0 8px; }
+#sCount, #sHint { white-space: nowrap; }
 .tool { height: 44px; min-width: 44px; padding: 0 12px; border-radius: 12px; background: var(--bg2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px; font-weight: 700; }
 .tool svg { width: 20px; height: 20px; }
 .tool.on { background: var(--ink); color: #fff8ef; }
