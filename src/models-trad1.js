@@ -230,4 +230,28 @@ export const TRAD1 = [
     ],
     face: { eyes: [[-0.1, 0.24], [0.1, 0.24]] },
   },
+  {
+    id: 'ghost', name: 'Ghost', blurb: 'A friendly ghost with a wavy hem.', level: 1,
+    color: '#f7f7f4', back: '#d9dde3', pattern: 'plain', paper: { rot: 45, start: 'front' },
+    steps: [
+      { fold: 'mountain', from: [-a, 0], to: [-0.28, 0], text: 'Fold the left corner behind.' },
+      { fold: 'mountain', from: [a, 0], to: [0.28, 0], text: 'And the right corner.' },
+      { fold: 'mountain', from: [0, a], to: [0, 0.4], text: 'Fold the top corner behind. A round head.' },
+      { fold: 'valley', from: [0, -a], to: [0, -0.3], text: 'Fold the bottom corner up.' },
+      { fold: 'valley', from: [0, -0.3], to: [0, -0.62], sel: { top: 1, at: [0.01, -0.36] }, text: 'Fold its tip back down. The hem goes wavy.' },
+    ],
+    face: { eyes: [[-0.1, 0.2], [0.1, 0.2]], nose: [0, 0.06] },
+  },
+  {
+    id: 'manta', name: 'Manta ray', blurb: 'Wide wings and a pointed tail, gliding through the sea.', level: 2,
+    color: '#2f3d52', back: '#8b9bb0', pattern: 'plain', paper: { rot: 45, start: 'back' },
+    steps: [
+      { fold: 'valley', from: [0, a], to: [0, -a], text: 'Fold the top corner down to the bottom corner.' },
+      { fold: 'valley', from: [0, -a], to: [0, 0.2], sel: { top: 1, at: [0.01, -0.62] }, text: 'Fold the front point up past the top edge. The light side is its belly.' },
+      { fold: 'mountain', from: [0, 0.2], to: [0, 0.08], text: 'Fold the very tip behind. That is the head.' },
+      { fold: 'mountain', from: [-a, 0], to: [-0.6, -0.1], text: 'Fold the tip of the left wing behind.' },
+      { fold: 'mountain', from: [a, 0], to: [0.6, -0.1], text: 'And the right wing tip. The bottom point is the tail.' },
+    ],
+    face: { eyes: [[-0.05, 0.02], [0.05, 0.02]] },
+  },
 ];
