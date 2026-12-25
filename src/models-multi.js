@@ -113,6 +113,24 @@ const strip = (flip) => [
     : { fold: 'valley', line: [[0.25, -0.25], [0.5, -0.5]], move: [0.27, -0.48], text: 'And the bottom end the other way.' },
 ];
 
+const blintz = () => [
+  { fold: 'valley', from: [-0.5, 0.5], to: [0, 0], text: 'Fold a corner to the center.' },
+  { fold: 'valley', from: [0.5, 0.5], to: [0, 0], text: 'And the next corner.' },
+  { fold: 'valley', from: [0.5, -0.5], to: [0, 0], text: 'And the next.' },
+  { fold: 'valley', from: [-0.5, -0.5], to: [0, 0], text: 'And the last one.' },
+];
+const tulipHead = (pre = '') => [
+  { fold: 'valley', from: [0, a], to: [0, -a], text: `${pre}Fold the top corner down to the bottom.`.trim() },
+  { fold: 'valley', from: [-a, 0], to: [-0.2, 0.24], text: 'Fold the left corner up past the top. A petal.' },
+  { fold: 'valley', from: [a, 0], to: [0.2, 0.24], text: 'And the right petal.' },
+];
+const owlHead = () => [
+  { fold: 'valley', from: [0, -a], to: [0, a], text: 'Fold the bottom corner up to the top corner.' },
+  { fold: 'mountain', from: [0, a], to: [0, 0.2], text: 'Fold the top point behind.' },
+  { fold: 'valley', from: [-a, 0], to: [-0.15, 0.64], text: 'Fold the left corner straight up. An ear tuft.' },
+  { fold: 'valley', from: [a, 0], to: [0.15, 0.64], text: 'And the right one.' },
+];
+
 export const MULTI = [
   multi({
     id: 'foxbody', name: 'Sitting fox', blurb: 'The fox face on a body with a bushy tail. Two sheets.', level: 2,
@@ -293,6 +311,106 @@ export const MULTI = [
     join: [
       { place: 0, at: [1.3, 0.3], text: 'Put the red flower on top of the stem.' },
       { place: 1, at: [1.84, 0.16], under: true, text: 'Tuck the yellow one behind it, a little lower.' },
+    ],
+  }),
+  multi({
+    id: 'lion', name: 'Lion', blurb: 'A face in front of a big round mane. Two sheets.', level: 2,
+    pieces: [
+      { color: '#e3a23f', back: '#f6e3bf', intro: 'Two sheets. The face first.', steps: bearHead() },
+      { color: '#f6e3bf', back: '#b8642c', intro: 'Now the mane.', steps: octagon(0.16) },
+    ],
+    join: [{ place: 1, at: [-0.76, 0.32], rot: 22.5, under: true, text: 'Slide the mane behind the face, turned a little so its corners stick out.' }],
+    face: { eyes: [[-0.87, 0.3], [-0.65, 0.3]], nose: [-0.76, 0.2] },
+  }),
+  multi({
+    id: 'sun', name: 'Sun', blurb: 'Two eight-sided pieces, one turned. Sixteen rays. Two sheets.', level: 1,
+    pieces: [
+      { color: '#f8ecc9', back: '#f2b632', intro: 'Two sheets. The first piece.', steps: octagon(0.22) },
+      { color: '#f8e0c0', back: '#e8812f', intro: 'The second piece the same way.', steps: octagon(0.22) },
+    ],
+    join: [{ place: 1, at: [-0.76, 0], rot: 22.5, under: true, text: 'Put the second piece behind the first, turned a little. Every corner is a ray.' }],
+    face: { eyes: [[-0.88, 0.08], [-0.64, 0.08]], nose: [-0.76, -0.06] },
+  }),
+  multi({
+    id: 'eightstar', name: 'Eight-point star', blurb: 'Two folded squares, one turned on its point. Two sheets.', level: 1, xs: [-0.6, 0.6],
+    pieces: [
+      { color: '#3b6fb6', back: '#e4ecf7', rot: 0, intro: 'Two sheets. Fold all four corners of the first to the middle.', steps: blintz() },
+      { color: '#c9a227', back: '#f6efd9', rot: 0, intro: 'Now the second sheet the same way.', steps: blintz() },
+    ],
+    join: [{ place: 1, at: [-0.6, 0], rot: 45, text: 'Turn the second square on its point and lay it on the first. Eight points.' }],
+  }),
+  multi({
+    id: 'balloon', name: 'Hot air balloon', blurb: 'A round balloon and a little basket. Two sheets.', level: 1, xs: [-0.76, 0.66],
+    pieces: [
+      { color: '#f7ece0', back: '#d9483b', intro: 'Two sheets. The balloon first.', steps: octagon(0.18) },
+      { color: '#a8743f', back: '#e8d2b0', rot: 0, intro: 'Now the basket.', steps: [
+        { fold: 'valley', from: [0, 0.5], to: [0, -0.5], text: 'Fold the top edge down to the bottom edge.' },
+        { fold: 'valley', from: [-0.5, 0], to: [0.5, 0], text: 'Fold it in half side to side. A small square.' },
+      ] },
+    ],
+    join: [{ place: 1, at: [-0.76, -0.95], text: 'Hang the basket under the balloon. Up, up and away.' }],
+  }),
+  multi({
+    id: 'cupcake', name: 'Cupcake', blurb: 'A paper cup with frosting on top. Two sheets.', level: 1,
+    pieces: [
+      { color: '#f2a4c0', back: '#fbeef3', intro: 'Two sheets. The frosting first.', steps: dome() },
+      { color: '#e7b85d', back: '#f7ead0', intro: 'Now the cup.', steps: hull() },
+    ],
+    join: [{ place: 0, at: [0.76, 0.22], text: 'Put the frosting on top of the cup.' }],
+  }),
+  multi({
+    id: 'butterfly2', name: 'Butterfly', blurb: 'Two wings and a body. Three sheets.', level: 1,
+    pieces: [
+      { color: '#e07a3a', back: '#f8eadb', intro: 'Three sheets. The left wing first.', steps: [
+        { fold: 'valley', from: [a, 0], to: [-a, 0], text: 'Fold the right corner over to the left corner.' },
+        { fold: 'mountain', from: [-a, 0], to: [-0.5, 0], text: 'Fold the tip of the wing behind.' },
+      ] },
+      { color: '#e07a3a', back: '#f8eadb', intro: 'The right wing, the other way round.', steps: [
+        { fold: 'valley', from: [-a, 0], to: [a, 0], text: 'Fold the left corner over to the right corner.' },
+        { fold: 'mountain', from: [a, 0], to: [0.5, 0], text: 'Fold the tip of the wing behind.' },
+      ] },
+      { color: '#3a3330', back: '#cfc6bd', intro: 'Now the body.', steps: stem(0.2) },
+    ],
+    join: [
+      { place: 0, at: [-0.3, 0], text: 'Set the left wing against the right one.' },
+      { place: 2, at: [0, 0.05], rot: 180, text: 'Lay the body down the middle.' },
+    ],
+  }),
+  multi({
+    id: 'santa', name: 'Santa', blurb: 'A face with a white beard and a red hat. Two sheets.', level: 2,
+    pieces: [
+      { color: '#f0c3a2', back: '#fbfaf7', intro: 'Two sheets. The face: white side up.', steps: [
+        { fold: 'valley', from: [0, a], to: [0, 0], text: 'Fold the top corner down to the middle. That is the face. The white below is the beard.' },
+        { fold: 'mountain', from: [-a, 0], to: [-0.5, 0], text: 'Fold the left corner behind.' },
+        { fold: 'mountain', from: [a, 0], to: [0.5, 0], text: 'And the right corner.' },
+      ] },
+      { color: '#cf2d2d', back: '#fbfaf7', intro: 'Now the hat.', steps: [
+        ...triUp(),
+        { fold: 'mountain', from: [-a, 0], to: [-0.55, 0.06], text: 'Fold the left corner behind so the hat leans.' },
+      ] },
+    ],
+    join: [{ place: 1, at: [-0.76, 0.62], text: 'Put the hat on top of the face. Ho ho ho.' }],
+    face: { eyes: [[-0.88, 0.22], [-0.64, 0.22]], nose: [-0.76, 0.12] },
+  }),
+  multi({
+    id: 'owlbranch', name: 'Owl on a branch', blurb: 'The owl sits on a twig. Two sheets.', level: 1,
+    pieces: [
+      { color: '#9a6a43', back: '#f4e6cf', intro: 'Two sheets. The owl first.', steps: owlHead() },
+      { color: '#6b4a2e', back: '#d9c3a3', intro: 'Now the branch.', steps: stem(0.1) },
+    ],
+    join: [{ place: 1, at: [-0.76, 0.06], rot: 90, under: true, text: 'Lay the branch across, under the owl.' }],
+    face: { eyes: [[-0.86, 0.2], [-0.66, 0.2]], nose: [-0.76, 0.1] },
+  }),
+  multi({
+    id: 'tulipleaf', name: 'Tulip with a leaf', blurb: 'Flower, stem and leaf. Three sheets.', level: 2,
+    pieces: [
+      { color: '#d9435e', back: '#f8efe6', intro: 'Three sheets. The flower first.', steps: tulipHead() },
+      { color: '#5f9a4e', back: '#e6efd9', intro: 'Now the stem.', steps: stem(-0.13) },
+      { color: '#4c8a3e', back: '#e6efd9', intro: 'And the leaf, the same way.', steps: stem(-0.13) },
+    ],
+    join: [
+      { place: 0, at: [0, 0.28], text: 'Put the flower on top of the stem.' },
+      { place: 2, at: [0.2, -0.38], rot: 35, under: true, text: 'Tuck the leaf behind the stem, leaning out.' },
     ],
   }),
 ];

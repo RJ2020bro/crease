@@ -159,4 +159,16 @@ export const TRAD1 = [
       { fold: 'mountain', from: [0, 0.505], to: [0, 0.4], text: 'Fold the top edge behind to square off the knot.' },
     ],
   },
+  {
+    id: 'penguin', name: 'Penguin', blurb: 'A black coat and a white front.', level: 1,
+    color: '#26282e', back: '#f7f5f0', pattern: 'plain', paper: { rot: 45, start: 'front' },
+    steps: [
+      { fold: 'valley', from: [-a, 0], to: [a, 0], unfold: true, text: 'Black side up. Fold in half side to side and open it.' },
+      { fold: 'valley', from: [0, -a], to: [0, 0.1], text: 'Fold the bottom corner up past the middle. The white is the tummy.' },
+      { fold: 'mountain', line: [[-0.25, -1], [-0.25, 1]], move: [-0.5, 0], text: 'Fold the left side behind.' },
+      { fold: 'mountain', line: [[0.25, -1], [0.25, 1]], move: [0.5, 0], text: 'And the right side.' },
+      { fold: 'mountain', from: [0, a], to: [0, 0.42], text: 'Fold the top point behind for the head.' },
+    ],
+    face: { eyes: [[-0.08, 0.4], [0.08, 0.4]], nose: [0, 0.34] },
+  },
 ];
