@@ -18,6 +18,7 @@ const cTip = [-0.446, 0.780], cQ = [cTip[0] + 0.09 * 0.423, cTip[1] - 0.09 * 0.9
 const petal = (s) => [[s * 0.5, s * 0.5, s * k, 0, 'V'], [s * 0.5, s * 0.5, 0, s * k, 'V'], [s * k, 0, 0, s * k, 'V'], [s * k, 0, s * 0.5, -s * 0.5, 'V'], [0, s * k, -s * 0.5, s * 0.5, 'V'], [s * k, 0, s * 0.5, 0, 'F'], [0, s * k, 0, s * 0.5, 'F']];
 
 import { MORE } from './models-more.js';
+import { TRAD1 } from './models-trad1.js';
 
 export const MODELS = [
   {
@@ -190,7 +191,7 @@ MODELS.push(
     steps: crane.steps.slice(0, 10) },
 );
 
-MODELS.push(...MORE);
+MODELS.push(...MORE, ...TRAD1);
 
 export function getModel(id) { return MODELS.find((m) => m.id === id); }
 
