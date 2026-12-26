@@ -58,33 +58,56 @@ steady camera, paper that bends like real paper while it folds.
    taken from the game's own thumbnails.
 
 ## Graphics and quality tiers
-- `src/quality.js` holds the tiers. `LEVELS` lists every step, best first: high (pixel ratio 2, reflection at half size,
-  bloom, colour grading, PMREM room light, normal/roughness maps, 90 dust motes, 2048 shadows), medium (1.5, reflection
-  at quarter size, 45 motes, 1024 shadows), medium without the reflection, medium without bloom, and low (pixel ratio 1,
-  the plain renderer with the original neutral tone mapping, no env light, no detail maps, no motes): low costs no more
-  than the game did before.
+- `src/quality.js` holds the tiers. `LEVELS` lists every step, best first, and each step changes one thing only:
+  high (pixel ratio 2, reflection at half size, 2048 shadows), smaller reflection, pixel ratio 1.5, medium (1024
+  shadows, reflection at quarter size), reflection off, bloom off, pixel ratio 1, and low (the plain renderer: no post
+  chain, room light, detail maps or dust, with the original neutral tone mapping). Every post level has colour grading,
+  PMREM room light, normal/roughness maps and 60 dust motes. Low costs no more than the game did before.
 - Start tier: phones medium, desktops high, 4-core or 4 GB desktops medium, 2-core or 2 GB devices low. `?quality=low`,
-  `medium` or `high` forces one and turns the governor off. The governor drops a step when the smoothed time between two
-  drawn frames stays over 20 ms for 2 s of drawing (reflection first, then bloom, then resolution), climbs back one step
-  after 8 s of frames at the display's rate (never above the start tier, never back to a step that failed right after
-  climbing) and keeps the last level in `localStorage['crease-quality']`.
-- `src/post.js`: EffectComposer. Scene into a 4x multisampled half-float target, UnrealBloomPass (half size, threshold
-  1.5, so only emissive parts glow), then `GradeShader` (ACES, then lift/gamma/gain, contrast, saturation, cool shadows
-  and warm highlights, vignette; fitted to stay close to the old neutral palette) and OutputPass last. It only runs when
-  the render loop renders (on demand, as before).
+  `medium` or `high` forces one and turns the governor off.
+- The governor (`Governor`, a pure class, tested in Node) first measures the display's frame interval: the median rAF
+  delta over 1.5 s after a 3 s grace for shader compiles, using frames that drew nothing (they tick at the display's
+  rate), or, if every frame drew, the nearest common display rate (144/120/90/60/30 Hz) at or below their pace. Idle
+  frames and faster drawn frames keep it current. So an iPhone in Low Power Mode (30 fps), a 90/120/144 Hz screen or a
+  frame cap is normal and sheds nothing. A drawn frame is slow when the smoothed time (median of three, then an average)
+  is over 1.25 x max(display interval, frame cap), and never while it keeps 55 fps or better. After 1.5 s of slow
+  drawing it drops one step (steps that change nothing on this screen are skipped, e.g. a pixel-ratio cut at ratio 1).
+  It climbs back one step after 8 s of frames at the display's rate and 15 s after the last drop, never above the start
+  tier. A step dropped twice, or dropped again right after climbing back, stays off for the session. Single long frames
+  are ignored; `view.setPaper` (a new model) gives 3 s of grace, each level change 1.5 s.
+- A lower level is kept for a day in `localStorage['crease-quality']` as `{"lv":n,"t":ms}` (older plain numbers are
+  ignored) and the governor can climb back from it; back at the start tier the key is removed.
+- `src/post.js`: the scene is drawn once into a 4x multisampled half-float target (2x above 3.5 M pixels); bloom
+  (`UnrealBloomPass` without its final blend, half size, threshold 1.5, so only emissive parts glow) reads it into its
+  own target, and one final pass (`GradeShader`) adds the bloom, tone-maps with the same Khronos PBR Neutral curve and
+  exposure (1.12) as the plain renderer, grades in display space (small lift, an S-curve that keeps black and white,
+  cool shadows, warm highlights, saturation 1.03, a soft shoulder, vignette) and writes sRGB to the screen. Nothing draws
+  into the multisampled target after three has resolved it (that loses the scene on tile GPUs such as the iPhone's).
+  `test/graphics.mjs` checks the draw order and that the palette stays within 8 levels of the plain look.
+- The post buffers are capped at 6 M pixels (a lower pixel ratio, never below 1, on very large desktop screens).
+- Half-float render targets are probed before use (`probeHDR`: a real framebuffer completeness check, multisampling
+  separately); without them the game stays on the plain renderer and makes no PMREM. The canvas is created without its
+  own antialiasing when the start level uses the post chain (its MSAA buffer would be wasted); if such a canvas later
+  drops to low, the plain renderer goes through the multisampled target with `OutputPass` (Post's plain mode). A canvas
+  that starts on low keeps its antialiasing and draws directly, as before.
 - `src/mirror.js`: planar reflection on the cutting mat (Reflector's camera maths, but blended into the mat's own PBR
   material in `View`'s mat `onBeforeCompile`, with `USE_MIRROR`).
 - `src/look.js`: `paperDetailMaps`, `woodDetailMaps`, `matNormalMap` make the normal and roughness maps at runtime.
-- `src/props.js`: instanced paper offcuts on the wood and dust motes in the light (motes hold still with reduced motion).
+- `src/props.js`: instanced paper offcuts on the wood (they take the paper's shadow, write no depth and draw after the
+  desk in instance order, so overlapping ones never z-fight) and dust motes in the light (they hold still with reduced
+  motion).
 - Emissive: the light that runs along a fresh crease, and a short warm glow on the paper when a model is finished
   (`view.glow()`, from `Player.finish`).
-- Thumbnails always use the plain renderer with the neutral look, so cached ones still match (`THUMB_V` not bumped).
-- `node test/graphics.mjs` checks the tiers, the governor, the reflection maths, the maps and the props in Node.
+- Thumbnails always use the plain renderer with the neutral look: no grade, bloom, reflection, room light, detail maps,
+  glow or dust (the shadow map keeps the current tier's size), so cached ones still match (`THUMB_V` not bumped).
+- `node test/graphics.mjs` checks the tiers, the governor, the grade, the post draw order, the reflection maths, the
+  maps and the props in Node.
 
 ## Build and test
 - `npm run build` bundles `src/` into `dist/` with esbuild. Top-level await is not allowed (target safari15).
 - `npm run test:models` checks every model in Node, no browser, in a few seconds.
-- `npm run test:graphics` checks the graphics helpers (tiers, governor, reflection maths, maps, props) in Node.
+- `npm run test:graphics` checks the graphics helpers (tiers, governor, grade, post draw order, reflection maths, maps,
+  props) in Node.
 - `python3 -m http.server 8123` in the repo, then `npm run test:browser`. Playwright plays every model to the end plus
   one studio drag, about 12 minutes (longer now with 127 models). Hooks are on `window.__crease`. `npm test` runs both.
   The Dec 25 session had no browser, so the browser test and the phone timing were not run on the new models.

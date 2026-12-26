@@ -18,7 +18,10 @@ export function makeOffcuts(seed = 5) {
   tri.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
   tri.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0.4, 1], 2));
   const strip = new THREE.PlaneGeometry(1, 1);
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0 });
+  // Overlapping offcuts lie closer together than the depth buffer can tell apart, so they don't write
+  // depth at all: they are drawn after the desk (renderOrder) in instance order, each over the ones
+  // before it, and a polygon offset keeps them clear of the wood. The paper above still hides them.
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const place = (geo, count, sizeFn) => {
     const m = new THREE.InstancedMesh(geo, mat, count);
     const o = new THREE.Object3D(), col = new THREE.Color();
@@ -26,7 +29,7 @@ export function makeOffcuts(seed = 5) {
       let x, y;
       do { x = (r() * 2 - 1) * 2.6; y = -1.2 + r() * 3.0; } while (Math.abs(x) < 1.28 && Math.abs(y) < 1.1);
       const [sx, sy] = sizeFn();
-      o.position.set(x, y, -0.0056 + i * 0.00002);
+      o.position.set(x, y, -0.0056 + i * 0.0001); // under the mat (z -0.003), so a bigger mat covers them
       o.rotation.set(0, 0, r() * Math.PI * 2);
       o.scale.set(sx, sy, 1);
       o.updateMatrix();
@@ -35,6 +38,8 @@ export function makeOffcuts(seed = 5) {
     }
     m.instanceMatrix.needsUpdate = true;
     m.computeBoundingSphere();
+    m.receiveShadow = true; // the paper's shadow falls on them as on the wood around them
+    m.renderOrder = 1;
     return m;
   };
   group.add(place(tri, 14, () => { const s = 0.05 + r() * 0.08; return [s, s * (0.7 + r() * 0.6)]; }));

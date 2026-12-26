@@ -1,4 +1,4 @@
-import{xa as w,ya as x}from"./chunk-MTAAEK7K.js";import"./chunk-EK7ODJWE.js";var S="claude-opus-5-6",E=45,k=`You turn origami instructions into folds on a virtual sheet of paper.
+import{ua as w,va as x}from"./chunk-LRZJWLEQ.js";import"./chunk-EK7ODJWE.js";var S="claude-opus-5-6",E=45,k=`You turn origami instructions into folds on a virtual sheet of paper.
 
 The sheet lies flat on a table, seen from above. x points right, y points up (toward the top of the paper). A square sheet is 1 unit wide and centred on (0,0), so its corners start at (+-0.5, +-0.5). Every fold you make changes the shape, and after each fold you get the new outline and a picture of it with numbered points P1, P2, ... at corners and edge midpoints. Always use the newest labels: they change after every fold.
 
