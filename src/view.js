@@ -2,7 +2,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { bendPoint } from './bend.js';
-import { paperTextures, drawCreases , woodTexture, matTexture } from './look.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { paperTextures, drawCreases, woodTexture, matTexture, paperDetailMaps, woodDetailMaps, matNormalMap } from './look.js';
+import { LEVELS, TIER_LEVEL, Governor, detectTier, readSignals, forcedTier } from './quality.js';
+import { Post, canPost } from './post.js';
+import { PlanarMirror } from './mirror.js';
+import { makeOffcuts, Motes } from './props.js';
 
 const UP = new THREE.Vector3(0, 0, 1);
 const LIFT = 0.0012;
@@ -14,9 +19,10 @@ export class View {
     this.canvas = canvas;
     this.phone = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
     const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.preserve });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.phone ? 2 : 2));
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
+    // the plain renderer (low tier, thumbnails) keeps the original neutral look; the post chain tone-maps itself
     r.toneMapping = THREE.NeutralToneMapping;
     r.toneMappingExposure = 1.12;
     r.outputColorSpace = THREE.SRGBColorSpace;
@@ -27,7 +33,8 @@ export class View {
     cam.up.copy(UP);
     cam.position.set(0, -1.6, 2.6);
 
-    scene.add(new THREE.HemisphereLight(0xfffbf4, 0xe6d8c4, 1.9));
+    this.hemi = new THREE.HemisphereLight(0xfffbf4, 0xe6d8c4, 1.9);
+    scene.add(this.hemi);
     const key = (this.key = new THREE.DirectionalLight(0xfff3e2, 2.1));
     key.position.set(-1.4, -1.0, 3.2);
     key.castShadow = true;
@@ -54,9 +61,35 @@ export class View {
     wood.position.z = -0.006; wood.receiveShadow = true;
     const mat = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.9), new THREE.MeshStandardMaterial({ map: matTexture(this.phone ? 512 : 1024, 22), roughness: 0.8 }));
     mat.position.z = -0.003; mat.receiveShadow = true;
-    this.desk.add(wood, mat);
+    this.desk.add(wood, mat, makeOffcuts());
+    this.wood = wood;
     this.cutMat = mat;
     scene.add(this.desk);
+    // the cutting mat's vinyl has a faint sheen: on medium and high it adds a soft, low-resolution
+    // reflection of the paper (PlanarMirror), stronger at grazing angles
+    this.mirror = new PlanarMirror();
+    this.mirrorUniforms = { tMirror: { value: null }, mirrorMatrix: { value: this.mirror.matrix }, uMirror: { value: 0.35 } };
+    mat.material.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, this.mirrorUniforms);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\n#ifdef USE_MIRROR\nuniform mat4 mirrorMatrix;\nvarying vec4 vMirrorCoord;\n#endif')
+        .replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_MIRROR\nvMirrorCoord = mirrorMatrix * modelMatrix * vec4( transformed, 1.0 );\n#endif');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\n#ifdef USE_MIRROR\nuniform sampler2D tMirror;\nuniform float uMirror;\nvarying vec4 vMirrorCoord;\n#endif')
+        .replace('#include <opaque_fragment>', `#ifdef USE_MIRROR
+  {
+    vec4 mc = vMirrorCoord;
+    mc.xy += ( normal.xy - nonPerturbedNormal.xy ) * 0.25 * mc.w; // the vinyl grain ripples it a little
+    vec3 refl = texture2DProj( tMirror, mc ).rgb;
+    float ndv = saturate( dot( normal, normalize( vViewPosition ) ) );
+    outgoingLight += refl * uMirror * ( 0.35 + 0.65 * pow( 1.0 - ndv, 4.0 ) );
+  }
+#endif
+#include <opaque_fragment>`);
+    };
+    // dust in the lamp light (instanced; medium and high only)
+    this.motes = new Motes(LEVELS[0].motes);
+    scene.add(this.motes.mesh);
 
     this.root = new THREE.Group();
     scene.add(this.root);
@@ -65,15 +98,19 @@ export class View {
     this.geo = new THREE.BufferGeometry();
     this.cap = 0;
     this.mat = new THREE.MeshStandardMaterial({ roughness: 0.86, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-    this.uniforms = { backMap: { value: null }, uHi: { value: 0 } };
+    this.uniforms = { backMap: { value: null }, uHi: { value: 0 }, uGlow: { value: 0 } };
+    this.mat.normalScale.set(0.3, 0.3);
     this.mat.onBeforeCompile = (sh) => {
       sh.uniforms.backMap = this.uniforms.backMap;
       sh.uniforms.uHi = this.uniforms.uHi;
+      sh.uniforms.uGlow = this.uniforms.uGlow;
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float aHi;\nvarying float vHi;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHi = aHi;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D backMap;\nuniform float uHi;\nvarying float vHi;')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D backMap;\nuniform float uHi;\nuniform float uGlow;\nvarying float vHi;')
+        // a finished model glows warmly for a moment, in its own colours (bloom picks it up)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += ( diffuseColor.rgb * 0.85 + vec3( 0.3, 0.24, 0.16 ) ) * uGlow;')
         .replace('#include <map_fragment>', `
 #ifdef USE_MAP
   vec4 sampledDiffuseColor = gl_FrontFacing ? texture2D( map, vMapUv ) : texture2D( backMap, vMapUv );
@@ -119,11 +156,27 @@ export class View {
     this.needs = true;
     this.onFrame = null;
     this.paused = false;
-    this.resize();
+    this.glowT = 1;
+
+    // quality: start tier from the device (or ?quality=), then a governor that steps down when slow
+    const sig = readSignals(window);
+    this.motes.still = sig.reducedMotion;
+    const forced = forcedTier(location.search);
+    const detected = TIER_LEVEL[forced || detectTier(sig)];
+    this.postOK = (() => { try { return canPost(r); } catch { return false; } })();
+    let start = detected;
+    if (!forced) { try { const s = parseInt(localStorage.getItem('crease-quality'), 10); if (s > detected && s < LEVELS.length) start = s; } catch {} }
+    const floor = this.postOK ? 0 : TIER_LEVEL.low;
+    this.governor = new Governor({
+      start: Math.max(start, floor), ceiling: Math.max(detected, floor), forced: !!forced,
+      onChange: (lv) => { this.applyLevel(lv); try { localStorage.setItem('crease-quality', String(lv)); } catch {} },
+    });
+    this.applyLevel(this.governor.level); // also sizes everything (resize)
     window.addEventListener('resize', () => this.resize());
+    let drewLast = false, lastDraw = 0;
     const loop = (t) => {
       requestAnimationFrame(loop);
-      if (this.paused) return;
+      if (this.paused) { drewLast = false; return; }
       const dt = Math.min(0.05, (t - (this.last || t)) / 1000);
       this.last = t;
       this.time += dt;
@@ -131,15 +184,107 @@ export class View {
       if (this.onFrame) busy = this.onFrame(dt) || busy;
       busy = this.stepFit(dt) || busy;
       busy = this.stepSweep(dt) || busy;
+      busy = this.stepGlow(dt) || busy;
       if (this.controls.enabled) this.controls.update(); // fires change when moving
       if (this.uniforms.uHi.value > 0) { busy = true; }
       if (busy) this.needs = true;
-      if (this.needs) { this.needs = false; this.renderer.render(this.scene, this.camera); }
+      if (this.needs) {
+        this.needs = false;
+        this.render(dt);
+        // only back-to-back drawn frames say anything about how heavy a frame is
+        if (drewLast) this.governor.sample(t - lastDraw);
+        drewLast = true; lastDraw = t;
+      } else drewLast = false;
     };
     requestAnimationFrame(loop);
   }
 
   dirty() { this.needs = true; }
+
+  // ---------- quality ----------
+  applyLevel(level) {
+    const L = (this.L = LEVELS[level]);
+    this.level = level;
+    const r = this.renderer;
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, L.pr));
+    const wantPost = L.post && this.postOK;
+    if (wantPost && !this.post) {
+      try { this.post = new Post(r, this.scene, this.camera, { msaa: L.msaa }); } catch (e) { console.warn('post-processing off', e); this.postOK = false; this.post = null; }
+    }
+    if ((!wantPost || !this.postOK) && this.post) { this.post.dispose(); this.post = null; }
+    if (this.post) this.post.bloom.enabled = L.bloom;
+    // the post chain does its own filmic tone mapping and grading, so OutputPass only converts to sRGB
+    r.toneMapping = this.post ? THREE.NoToneMapping : THREE.NeutralToneMapping;
+    // PMREM room light for the PBR materials, with the hemisphere light turned down to match
+    if (L.env && !this.envTex) {
+      const pm = new THREE.PMREMGenerator(r), room = new RoomEnvironment();
+      this.envTex = pm.fromScene(room, 0.04).texture;
+      room.dispose(); pm.dispose();
+    }
+    this.scene.environment = L.env ? this.envTex : null;
+    this.scene.environmentIntensity = 0.22;
+    this.scene.environmentRotation.set(Math.PI / 2, 0, 0); // the room is y-up, the desk is z-up
+    this.hemi.intensity = L.env ? 1.2 : 1.9;
+    // shadow map size (the old map is dropped so the light makes a new one)
+    const sh = this.key.shadow;
+    if (sh.mapSize.x !== L.shadow) { sh.mapSize.set(L.shadow, L.shadow); if (sh.map) { sh.map.dispose(); sh.map = null; } }
+    // procedural normal and roughness maps
+    if (L.detail && !this.detail) {
+      const n = this.phone ? 512 : 1024;
+      const wd = woodDetailMaps(n);
+      wd.normal.repeat.set(9, 9); wd.rough.repeat.set(9, 9);
+      const mn = matNormalMap(128); mn.repeat.set(28, 24);
+      this.detail = { paper: paperDetailMaps(256), wood: wd, mat: mn };
+    }
+    const d = L.detail ? this.detail : null;
+    const setMaps = (m, normal, rough, roughness, plain) => {
+      m.normalMap = normal; m.roughnessMap = rough; m.roughness = d ? roughness : plain; m.needsUpdate = true;
+    };
+    setMaps(this.mat, d && d.paper.normal, d && d.paper.rough, 1, 0.86);
+    setMaps(this.wood.material, d && d.wood.normal, d && d.wood.rough, 1, 0.62);
+    this.wood.material.normalScale.set(0.35, 0.35);
+    setMaps(this.cutMat.material, d && d.mat, null, 0.74, 0.8);
+    this.cutMat.material.normalScale.set(0.5, 0.5);
+    this.motes.setCount(L.motes);
+    // the crease light is bright enough to bloom when bloom is on
+    this.sweepMat.color.setScalar(this.post && L.bloom ? 1.7 : 1);
+    this.resize();
+  }
+
+  // the reflection is on when the post chain is on and the level asks for one
+  syncMirror() {
+    const pr = this.renderer.getPixelRatio();
+    const scale = this.post && this.L && this.L.mirror ? this.L.mirror : 0;
+    this.mirror.setSize(this.w * pr, this.h * pr, scale);
+    this.mirrorUniforms.tMirror.value = this.mirror.texture;
+    const m = this.cutMat.material, on = !!this.mirror.texture;
+    if (on !== ('USE_MIRROR' in m.defines)) {
+      if (on) m.defines.USE_MIRROR = ''; else delete m.defines.USE_MIRROR;
+      m.needsUpdate = true;
+    }
+  }
+
+  render(dt = 0) {
+    const r = this.renderer;
+    if (this.motes.mesh.visible) this.motes.update(dt);
+    if (!this.post) { r.render(this.scene, this.camera); return; }
+    // the reflection pass draws the shadow map too, so the main pass can reuse it
+    const reflected = !!this.mirror.texture && this.mirror.render(r, this.scene, this.camera, this.cutMat, [this.desk, this.motes.mesh]);
+    if (reflected) r.shadowMap.autoUpdate = false;
+    try { this.post.render(dt); } finally { r.shadowMap.autoUpdate = true; }
+  }
+
+  // ---------- finish glow ----------
+  glow() { this.glowT = 0; this.dirty(); }
+
+  stepGlow(dt) {
+    if (this.glowT >= 1) return false;
+    this.glowT = Math.min(1, this.glowT + dt / 1.6);
+    const t = this.glowT, peak = this.post && this.L.bloom ? 0.9 : 0.35;
+    this.uniforms.uGlow.value = peak * (t < 0.12 ? t / 0.12 : Math.pow(1 - (t - 0.12) / 0.88, 2));
+    if (t >= 1) this.uniforms.uGlow.value = 0;
+    return true;
+  }
 
   setPaper(model) {
     const t = paperTextures(model);
@@ -176,6 +321,8 @@ export class View {
     const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight;
     this.w = w; this.h = h;
     this.renderer.setSize(w, h, false);
+    if (this.post) this.post.setSize(w, h, this.renderer.getPixelRatio());
+    this.syncMirror();
     this.applyInset();
     this.dirty();
   }
@@ -612,7 +759,14 @@ export class View {
     this.frameTo(b, { instant: true, tilt: 0.62, azimuth: -Math.PI / 2 - 0.35 });
     this.guides.visible = false;
     this.desk.visible = false; this.ground.visible = true;
+    // thumbnails always come from the plain renderer, in the original neutral look, without glow or dust
+    const keep = { tm: r.toneMapping, te: r.toneMappingExposure, glow: this.uniforms.uGlow.value, motes: this.motes.mesh.visible, sweep: this.sweepMesh.visible };
+    r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.12;
+    this.uniforms.uGlow.value = 0; this.motes.mesh.visible = false; this.sweepMesh.visible = false;
+    r.setRenderTarget(null);
     r.render(this.scene, this.camera);
+    r.toneMapping = keep.tm; r.toneMappingExposure = keep.te;
+    this.uniforms.uGlow.value = keep.glow; this.motes.mesh.visible = keep.motes; this.sweepMesh.visible = keep.sweep;
     this.desk.visible = true; this.ground.visible = false;
     const url = (() => { const w = this.canvas.toDataURL('image/webp', 0.86); return w.startsWith('data:image/webp') ? w : this.canvas.toDataURL('image/png'); })();
     this.fit = fitBack;

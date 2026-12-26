@@ -309,7 +309,7 @@ export class Player {
     if (this.model.face) this.view.addFace(this.model.face);
     if (!this.view.onFrame) this.view.onFrame = (dt) => this.tick(dt);
     setTimeout(() => { if (this.active && this.i >= this.n) { this.view.controls.autoRotate = true; this.view.controls.autoRotateSpeed = 1.6; } }, 900);
-    if (withSound) sfx.done();
+    if (withSound) { sfx.done(); this.view.glow(); }
     this.ui.onDone();
   }
 }

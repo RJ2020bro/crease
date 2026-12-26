@@ -176,3 +176,96 @@ export function matTexture(n = 1024, cells = 20) {
   t.anisotropy = 8;
   return t;
 }
+
+// ---------- PBR detail maps, made at runtime (no image files) ----------
+// A tiling height field: periodic value noise in a few octaves, plus short fibres for paper.
+function tileHeight(n, seed, { octaves = [[4, 0.5], [8, 0.3], [16, 0.2], [32, 0.12], [64, 0.08]], fibres = 0, fibreLen = 10 } = {}) {
+  const r = rng(seed);
+  const h = new Float32Array(n * n);
+  for (const [per, amp] of octaves) {
+    const lat = new Float32Array(per * per);
+    for (let i = 0; i < lat.length; i++) lat[i] = r() * 2 - 1;
+    const cell = n / per;
+    for (let y = 0; y < n; y++) {
+      const gy = y / cell, y0 = Math.floor(gy), ty = gy - y0, sy = ty * ty * (3 - 2 * ty);
+      const ya = (y0 % per) * per, yb = ((y0 + 1) % per) * per;
+      for (let x = 0; x < n; x++) {
+        const gx = x / cell, x0 = Math.floor(gx), tx = gx - x0, sx = tx * tx * (3 - 2 * tx);
+        const xa = x0 % per, xb = (x0 + 1) % per;
+        const a = lat[ya + xa] + (lat[ya + xb] - lat[ya + xa]) * sx;
+        const b = lat[yb + xa] + (lat[yb + xb] - lat[yb + xa]) * sx;
+        h[y * n + x] += (a + (b - a) * sy) * amp;
+      }
+    }
+  }
+  // fibres: thin raised strands, wrapped at the edges so the tile repeats without seams
+  for (let i = 0; i < fibres; i++) {
+    const x0 = r() * n, y0 = r() * n, ang = r() * Math.PI, len = fibreLen * (0.5 + r()), amp = (r() < 0.6 ? 1 : -0.7) * (0.25 + r() * 0.35);
+    const dx = Math.cos(ang), dy = Math.sin(ang);
+    for (let t = 0; t < len; t += 0.7) {
+      const px = Math.round(x0 + dx * t), py = Math.round(y0 + dy * t);
+      const k = amp * Math.sin((t / len) * Math.PI);
+      h[(((py % n) + n) % n) * n + (((px % n) + n) % n)] += k;
+    }
+  }
+  return h;
+}
+
+// Height field -> tangent-space normal map (RGBA8), central differences with wrap.
+function normalData(h, n, strength) {
+  const d = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) {
+    const yu = ((y + 1) % n) * n, yd = ((y - 1 + n) % n) * n, yr = y * n;
+    for (let x = 0; x < n; x++) {
+      const xl = (x - 1 + n) % n, xr = (x + 1) % n;
+      // canvas/data rows run top to bottom, texture v runs bottom to top: flip the y slope
+      const nx = -(h[yr + xr] - h[yr + xl]) * strength, ny = (h[yu + x] - h[yd + x]) * strength;
+      const il = 1 / Math.hypot(nx, ny, 1);
+      const o = (yr + x) * 4;
+      d[o] = (nx * il * 0.5 + 0.5) * 255; d[o + 1] = (ny * il * 0.5 + 0.5) * 255; d[o + 2] = (il * 0.5 + 0.5) * 255; d[o + 3] = 255;
+    }
+  }
+  return d;
+}
+
+function dataTex(data, n, repeat = 1) {
+  const t = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 4;
+  t.repeat.set(repeat, repeat);
+  t.needsUpdate = true;
+  return t;
+}
+
+// Paper: a fibre normal map and a roughness map with soft, uneven sizing (both tile over the sheet).
+export function paperDetailMaps(n = 256) {
+  const h = tileHeight(n, 29, { fibres: n * 5, fibreLen: n / 22 });
+  const normal = dataTex(normalData(h, n, 2.2), n, 4);
+  const rh = tileHeight(n, 31, { octaves: [[4, 0.6], [8, 0.4], [32, 0.2]] });
+  const rd = new Uint8Array(n * n * 4);
+  for (let i = 0; i < n * n; i++) { const v = Math.max(0, Math.min(1, 0.87 + rh[i] * 0.09 - h[i] * 0.03)) * 255; rd[i * 4] = rd[i * 4 + 1] = rd[i * 4 + 2] = v; rd[i * 4 + 3] = 255; }
+  const rough = dataTex(rd, n, 3);
+  return { normal, rough };
+}
+
+// Wood: relief and varnish for the same planks as woodCanvas (same seed, so the grain lines up with the
+// colour map). The light wood is glossier than the dark grain lines.
+export function woodDetailMaps(n = 1024, seed = 13) {
+  const c = woodCanvas(n, seed);
+  const px = c.getContext('2d').getImageData(0, 0, n, n).data;
+  const h = new Float32Array(n * n);
+  for (let i = 0; i < n * n; i++) h[i] = (px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11) / 255;
+  const normal = dataTex(normalData(h, n, n / 64), n);
+  const rd = new Uint8Array(n * n * 4);
+  for (let i = 0; i < n * n; i++) { const v = Math.max(0, Math.min(1, 0.5 + (0.78 - h[i]) * 0.7)) * 255; rd[i * 4] = rd[i * 4 + 1] = rd[i * 4 + 2] = v; rd[i * 4 + 3] = 255; }
+  const rough = dataTex(rd, n);
+  for (const t of [normal, rough]) t.anisotropy = 8;
+  return { normal, rough };
+}
+
+// Cutting mat: a fine pebbled vinyl grain.
+export function matNormalMap(n = 128) {
+  const h = tileHeight(n, 37, { octaves: [[16, 0.5], [32, 0.35], [64, 0.25]] });
+  return dataTex(normalData(h, n, 1.4), n);
+}

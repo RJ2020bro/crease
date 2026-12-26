@@ -21,6 +21,8 @@ Paper bends as it folds, the way a real sheet does, without stretching. The pape
 
 `src/paper.js` keeps the sheet as convex faces in paper coordinates, each with a rigid transform onto the table. A fold splits the chosen faces along the crease and rotates one side 180 degrees about it; layer order is kept so stacks render correctly. `src/player.js` maps your drag onto the fold angle. `src/view.js` draws it with three.js and renders only when something moves, which keeps phones cool.
 
+On computers and phones it draws the desk with PBR materials (paper fibre, wood grain and vinyl made on the fly, no image files), a soft reflection of the paper on the cutting mat, a gentle bloom on bright highlights and a film-style colour grade. It picks a quality tier for the device (high, medium or low) and steps down by itself if frames slow down; add `?quality=low`, `?quality=medium` or `?quality=high` to the link to choose one. Low looks and costs the way the game did before.
+
 ## Embedding
 
 Add `?embed=1` to any link to hide the home button, for example

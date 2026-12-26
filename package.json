@@ -4,7 +4,8 @@
   "description": "Fold paper on your screen.",
   "main": "index.js",
   "scripts": {
-    "test": "node test/models.mjs && node test/play.mjs",
+    "test": "node test/models.mjs && node test/graphics.mjs && node test/play.mjs",
+    "test:graphics": "node test/graphics.mjs",
     "test:models": "node test/models.mjs",
     "test:browser": "node test/play.mjs",
     "build": "esbuild src/main.js --bundle --minify --splitting --format=esm --target=es2020,safari15 --outdir=dist --entry-names=app --chunk-names=[name]-[hash]"

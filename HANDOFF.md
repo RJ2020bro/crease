@@ -57,9 +57,34 @@ steady camera, paper that bends like real paper while it folds.
 6. To list it on the website, add a card to the model grid in `index.html`. Images are in `site/img/m-<id>.webp`,
    taken from the game's own thumbnails.
 
+## Graphics and quality tiers
+- `src/quality.js` holds the tiers. `LEVELS` lists every step, best first: high (pixel ratio 2, reflection at half size,
+  bloom, colour grading, PMREM room light, normal/roughness maps, 90 dust motes, 2048 shadows), medium (1.5, reflection
+  at quarter size, 45 motes, 1024 shadows), medium without the reflection, medium without bloom, and low (pixel ratio 1,
+  the plain renderer with the original neutral tone mapping, no env light, no detail maps, no motes): low costs no more
+  than the game did before.
+- Start tier: phones medium, desktops high, 4-core or 4 GB desktops medium, 2-core or 2 GB devices low. `?quality=low`,
+  `medium` or `high` forces one and turns the governor off. The governor drops a step when the smoothed time between two
+  drawn frames stays over 20 ms for 2 s of drawing (reflection first, then bloom, then resolution), climbs back one step
+  after 8 s of frames at the display's rate (never above the start tier, never back to a step that failed right after
+  climbing) and keeps the last level in `localStorage['crease-quality']`.
+- `src/post.js`: EffectComposer. Scene into a 4x multisampled half-float target, UnrealBloomPass (half size, threshold
+  1.5, so only emissive parts glow), then `GradeShader` (ACES, then lift/gamma/gain, contrast, saturation, cool shadows
+  and warm highlights, vignette; fitted to stay close to the old neutral palette) and OutputPass last. It only runs when
+  the render loop renders (on demand, as before).
+- `src/mirror.js`: planar reflection on the cutting mat (Reflector's camera maths, but blended into the mat's own PBR
+  material in `View`'s mat `onBeforeCompile`, with `USE_MIRROR`).
+- `src/look.js`: `paperDetailMaps`, `woodDetailMaps`, `matNormalMap` make the normal and roughness maps at runtime.
+- `src/props.js`: instanced paper offcuts on the wood and dust motes in the light (motes hold still with reduced motion).
+- Emissive: the light that runs along a fresh crease, and a short warm glow on the paper when a model is finished
+  (`view.glow()`, from `Player.finish`).
+- Thumbnails always use the plain renderer with the neutral look, so cached ones still match (`THUMB_V` not bumped).
+- `node test/graphics.mjs` checks the tiers, the governor, the reflection maths, the maps and the props in Node.
+
 ## Build and test
 - `npm run build` bundles `src/` into `dist/` with esbuild. Top-level await is not allowed (target safari15).
 - `npm run test:models` checks every model in Node, no browser, in a few seconds.
+- `npm run test:graphics` checks the graphics helpers (tiers, governor, reflection maths, maps, props) in Node.
 - `python3 -m http.server 8123` in the repo, then `npm run test:browser`. Playwright plays every model to the end plus
   one studio drag, about 12 minutes (longer now with 127 models). Hooks are on `window.__crease`. `npm test` runs both.
   The Dec 25 session had no browser, so the browser test and the phone timing were not run on the new models.
