@@ -157,12 +157,12 @@ export function woodTexture(n) {
 }
 export function matTexture(n = 1024, cells = 20) {
   const c = cnv(n), ctx = c.getContext('2d');
-  ctx.fillStyle = '#8dbf9f';
+  ctx.fillStyle = '#5f8f78';
   ctx.fillRect(0, 0, n, n);
   const s = n / cells;
   for (let i = 0; i <= cells; i++) {
     const major = i % 5 === 0;
-    ctx.strokeStyle = major ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.25)';
+    ctx.strokeStyle = major ? 'rgba(255,255,255,0.42)' : 'rgba(255,255,255,0.17)';
     ctx.lineWidth = major ? 2.2 : 1;
     ctx.beginPath(); ctx.moveTo(i * s, 0); ctx.lineTo(i * s, n); ctx.moveTo(0, i * s); ctx.lineTo(n, i * s); ctx.stroke();
   }

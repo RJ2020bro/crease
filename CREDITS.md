@@ -7,4 +7,4 @@ The recordings are in the public domain (each file's copyright tag:
 Source: Free Music Archive, via https://github.com/SoundSafari/CC0-1.0-Music.
 Changes: re-encoded to 64 kbps mono MP3, a 1 s fade-in on the Andante, the Allegro 2 dB quieter.
 
-Fonts: Gluten by Tyler Finck and Mali by Cadson Demak, SIL Open Font License 1.1.
+Fonts: Fraunces by Undercase Type and Atkinson Hyperlegible Next by the Braille Institute of America, SIL Open Font License 1.1.
