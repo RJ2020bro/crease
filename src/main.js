@@ -257,10 +257,13 @@ const player = new Player(view, {
     $('prevBtn').disabled = i === 0;
     fitPanel();
   },
-  onDone() {
+  onDone(info = {}) {
+    document.body.classList.remove('replaying'); fitPanel(true);
     $('stepBox').classList.add('hide');
     $('doneBox').classList.remove('hide');
     const m = current;
+    if (info.replay) { endRecording(); setTimeout(() => confetti([m.color, m.back, '#e8a73a', '#ffffff']), 120); fitPanel(); return; }
+    $('recBtn').classList.toggle('hide', !canRecord());
     if (!m.custom) store.markDone(m.id);
     celebrate(m);
     $('doneTitle').textContent = `Your ${m.name.toLowerCase()} is folded.`;
@@ -326,12 +329,40 @@ $('autoBtn').onclick = () => {
 };
 $('prevBtn').onclick = () => player.back();
 $('againBtn').onclick = () => { player.load(current); };
+// ---------- replay: watch the whole fold again, and optionally save it as a video to share ----------
+let rec = null;
+const canRecord = () => typeof MediaRecorder !== 'undefined' && !!view.renderer.domElement.captureStream;
+function startReplay(record) {
+  if (!current) return;
+  unlock(); document.body.classList.add('replaying'); fitPanel();
+  $('doneBox').classList.add('hide'); $('stepBox').classList.add('hide');
+  if (record && canRecord()) {
+    try {
+      const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) || '';
+      const mr = new MediaRecorder(view.renderer.domElement.captureStream(60), type ? { mimeType: type, videoBitsPerSecond: 8e6 } : undefined);
+      const chunks = []; mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      mr.onstop = () => {
+        const blob = new Blob(chunks, { type: mr.mimeType || 'video/webm' }), ext = /mp4/.test(blob.type) ? 'mp4' : 'webm';
+        const name = `crease-${(current.name || 'fold').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.${ext}`, file = new File([blob], name, { type: blob.type });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file] }).catch(() => {});
+        else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+        toast('Replay video saved');
+      };
+      mr.start(); rec = mr;
+    } catch { rec = null; }
+  }
+  player.replay();
+}
+function endRecording() { if (!rec) return; const mr = rec; rec = null; setTimeout(() => { try { mr.stop(); } catch {} }, 1600); }
+$('replayBtn').onclick = () => startReplay(false);
+$('recBtn').onclick = () => startReplay(true);
 $('backBtn').onclick = () => go(current?.custom && current.id !== 'shared' ? '#/' : '#/');
 $('viewBtn').onclick = () => { view.resetView(); view.frameTo(player.frameBox(player.i)); };
 
 let panelReserve = 0; // the most room the step card has needed in this model, so the paper doesn't hop
 function fitPanel(smooth) {
   requestAnimationFrame(() => {
+    if (document.body.classList.contains('replaying')) { view.setInset({ left: 0, bottom: 24, top: 60 }, smooth); return; }
     const el = screen === 'studio' ? $('studioPanel') : $('foldPanel');
     const r = el.getBoundingClientRect();
     const wide = innerWidth >= 900;

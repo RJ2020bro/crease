@@ -112,6 +112,7 @@ export class Player {
     this.updateGuides();
     if (this.i >= this.n) this.finish(celebrate);
     else this.ui.onStep(this.i, this.n, this.model.steps[this.i], this.motions[this.i]);
+    if (this.replaying && this.i < this.n) { const at = this.i; setTimeout(() => { if (this.active && this.replaying && this.i === at && !this.anim) this.play(); }, 140); return; }
     const m = this.motions[this.i];
     if (m && (m.kind === 'pose' || m.kind === 'rotate')) setTimeout(() => { if (this.active && this.i < this.n && this.motions[this.i] === m && !this.anim) this.play(); }, 650);
   }
@@ -279,7 +280,7 @@ export class Player {
     const m = this.motions[this.i];
     this.view.guideOpacity(0);
     if (from === 0) sfx.swish();
-    const dur = (m.kind === 'pose' ? 1.3 : m.unfold ? 1.5 : m.subs ? 0.55 * m.subs.length : m.collapse ? 1.4 : 0.75) * (1 - from) + 0.12;
+    const dur = ((m.kind === 'pose' ? 1.3 : m.unfold ? 1.5 : m.subs ? 0.55 * m.subs.length : m.collapse ? 1.4 : 0.75) * (1 - from) + 0.12) / (this.replaying ? this.replaySpeed : 1);
     this.animate(from, 1, dur, () => {
       sfx.crease();
       if (navigator.vibrate) navigator.vibrate(12);
@@ -298,6 +299,13 @@ export class Player {
     });
   }
 
+  // Replay: every fold from flat paper to the finished model, hands-free, a bit faster than real time
+  replay(speed = 1.6) {
+    if (!this.model || this.anim || this.drag) return;
+    this.replaying = true; this.replaySpeed = speed; this.view.controls.autoRotate = false;
+    this.camBox = null; this.goto(0, true);
+  }
+
   back() {
     if (this.anim || this.drag) return;
     if (this.i > 0) this.goto(this.i - 1);
@@ -310,6 +318,7 @@ export class Player {
     if (!this.view.onFrame) this.view.onFrame = (dt) => this.tick(dt);
     setTimeout(() => { if (this.active && this.i >= this.n) { this.view.controls.autoRotate = true; this.view.controls.autoRotateSpeed = 1.6; } }, 900);
     if (withSound) { sfx.done(); this.view.glow(); }
-    this.ui.onDone();
+    const wasReplay = !!this.replaying; this.replaying = false;
+    this.ui.onDone({ replay: wasReplay });
   }
 }
