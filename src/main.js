@@ -233,7 +233,7 @@ $('startBtn').onclick = () => {
   const next = LESSONS.find((l) => !done.has(l.id)) || LESSONS[0];
   go('#/fold/' + next.id);
 };
-$('makeBtn').onclick = $('makeBtn2').onclick = () => go('#/make');
+$('makeBtn').onclick = () => go('#/make');
 $('importBtn').onclick = () => openImport();
 
 // ---------- fold screen ----------
